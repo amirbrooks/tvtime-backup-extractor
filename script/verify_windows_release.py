@@ -207,7 +207,7 @@ def verify_msix(handle: BinaryIO, release_version: str) -> None:
     if len(identities) != 1:
         raise RuntimeError("The Windows MSIX identity was ambiguous.")
     identity = identities[0]
-    expected_numeric = release_version.removesuffix("-alpha.1") + ".1"
+    expected_numeric = release_version.replace("-alpha.", ".")
     expected_identity = {
         "Name": "AmirBrooks.TVTimeBackupExtractor.Alpha",
         "Publisher": "CN=TV Time Backup Extractor Alpha",

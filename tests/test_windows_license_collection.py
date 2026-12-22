@@ -102,7 +102,7 @@ class WindowsLicenseCollectionTests(unittest.TestCase):
 
     def test_controlled_versions_match_private_windows_build_inputs(self) -> None:
         self.assertEqual(REVIEWED_CPYTHON_VERSION, "3.13.12")
-        self.assertEqual(PRIVATE_WINDOWS_VERSION, "0.3.1-alpha.1")
+        self.assertEqual(PRIVATE_WINDOWS_VERSION, "0.3.1-alpha.2")
         self.assertEqual(DOTNET_SDK_VERSION, "8.0.423")
         self.assertEqual(
             DOTNET_RUNTIME_PACKAGE[:2],

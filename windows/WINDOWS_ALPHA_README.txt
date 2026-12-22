@@ -1,5 +1,5 @@
 TV Time Backup Extractor for Windows
-v0.3.1-alpha.1 tester build
+v0.3.1-alpha.2 tester build
 
 This experimental x64 build is for people who want to test the native Windows app.
 It works offline and does not upload recovery data.
@@ -10,6 +10,11 @@ Requirements
 - Windows 11 x64 for encrypted iPhone or iPad backup recovery.
 - BitLocker or Windows device encryption on the app storage volume.
 - A source stored in a private local NTFS folder, outside cloud-sync and shared folders.
+
+Moving from an earlier alpha
+
+Copy any reports you want to keep, then run Uninstall-Windows-Alpha.ps1 from the older bundle before
+you install this one. The installer does not replace an existing alpha.
 
 Install
 

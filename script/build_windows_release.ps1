@@ -269,7 +269,7 @@ try {
     $pythonVersion = (& $pythonExecutable -I -c `
         "import sys; print('.'.join(map(str, sys.version_info[:3])))").Trim()
     Assert-NativeSuccess "The Windows alpha Python version could not be inspected."
-    if ($pythonVersion -cne "3.13.12" -or $expectedPythonVersion -cne "0.3.1a1") {
+    if ($pythonVersion -cne "3.13.12" -or $expectedPythonVersion -cne "0.3.1a2") {
         throw "The Windows alpha used an unexpected Python version."
     }
     $dotnetSdkVersion = (& dotnet --version).Trim()

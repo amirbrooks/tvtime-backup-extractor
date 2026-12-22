@@ -51,7 +51,10 @@ running the bundled removal script. The installer refuses to replace an existing
 ## Install the tester build
 
 > **Known problem:** the `v0.3.1-alpha.1` download was built before a fix for the app closing as it
-> opens. If that happens, wait for the next alpha. The fix is already in the source on `main`.
+> opens. The `v0.3.1-alpha.2` candidate has the fix and is not published yet.
+>
+> To move to a later alpha, copy any reports you want to keep, run `Uninstall-Windows-Alpha.ps1` from
+> the older bundle, then install the new one.
 
 1. Download `TV-Time-Backup-Extractor-0.3.1-alpha.1-Windows-x64.zip` and
    `SHA256SUMS-Windows` from the official GitHub release.
