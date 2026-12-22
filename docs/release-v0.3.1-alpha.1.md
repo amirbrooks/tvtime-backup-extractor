@@ -2,10 +2,12 @@
 
 ## Current status
 
-This prerelease is not published. The candidate must pass every gate below from one clean commit
-before a tag or public asset is created. v0.2.0 remains the latest stable release.
+This prerelease was published on 2 August 2026 as
+[v0.3.1-alpha.1](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.1).
+v0.2.0 remains the latest stable release. The gates below were set for the candidate before
+publication.
 
-The planned artifact set contains:
+The artifact set contains:
 
 - signed, notarized, and stapled DMGs for Apple silicon and Intel Macs;
 - a downloadable Windows x64 tester bundle with a signed MSIX, public certificate, guarded install

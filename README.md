@@ -9,11 +9,19 @@ The project is free and open source. iMazing is not required. It does not modify
 backup, contact TV Time, restore data to the app, or provide an official cloud-account export.
 
 > **Release status:** [v0.2.0](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.2.0)
-> remains the latest stable release. The `v0.3.1-alpha.1` candidate adds a downloadable Windows x64
-> tester build alongside updated Mac and Python packages. It is not published yet. Windows, Android,
-> and official-export recovery remain experimental.
+> remains the latest stable release. The
+> [v0.3.1-alpha.1 prerelease](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.1),
+> published on 2 August 2026, adds a downloadable Windows x64 tester build alongside updated Mac and
+> Python packages. That Windows build can close as it opens, so read the
+> [Windows guide](docs/windows.md) first. Windows, Android, and official-export recovery remain
+> experimental.
 
-The [v0.3.1-alpha.1 release record](docs/release-v0.3.1-alpha.1.md) lists the required evidence and
+> **TV Time has closed.** The service shut down on 15 July 2026, so a new export can no longer be
+> requested. This tool reads a phone backup or an export that you already have. If the app is still on
+> your iPhone or iPad, its saved data may still be there, so make an encrypted backup before you delete
+> the app.
+
+The [v0.3.1-alpha.1 release record](docs/release-v0.3.1-alpha.1.md) lists the release gates and
 remaining device-specific limits.
 
 This project is independent and is not affiliated with or endorsed by TV Time or Apple. TV Time and
@@ -230,10 +238,11 @@ in the command,
 environment, shell history, or a support request. The default terminal output is a concise readable
 summary; `--json` is an explicit private automation option and is not the default.
 
-For the unpublished private Windows candidate, build and install the local MSIX as documented in the
-[Windows guide](docs/windows.md). Nothing in that workflow uploads or publishes the package.
+To test the published Windows alpha, install the tester bundle as documented in the
+[Windows guide](docs/windows.md). A local MSIX build is for development only, and nothing in that
+workflow uploads or publishes the package.
 Its direct and transitive WinUI dependencies are committed in locked mode; a floating NuGet restore
-is rejected. Encrypted iOS recovery in that candidate requires Windows 11 x64 and remains blocked
+is rejected. Encrypted iOS recovery in that alpha requires Windows 11 x64 and remains blocked
 from release-ready status until a synthetic Windows build, screenshot, and end-to-end smoke test
 confirm the native flow.
 

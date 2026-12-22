@@ -36,7 +36,7 @@ replacing the backup root or changing bound critical metadata or a displayed agg
 confirmation fails before output creation. Selected payload files are snapshot-verified during
 extraction and revalidated before extraction completion. The POSIX CLI consumes the same
 identity-bound receipt across its hidden password prompt and applies the same held-parent and
-held-output-root model. The unpublished native Windows candidate uses Win32 relative source
+held-output-root model. The native Windows alpha uses Win32 relative source
 traversal and output creation, protected owner/SYSTEM ACLs, non-delete-sharing held handles,
 no-replace handle-based file promotion, explicit inherited-handle lists, and a Job Object. Its
 encrypted iOS route passes an in-memory preflight receipt to a separate password-gated helper. It

@@ -2,9 +2,17 @@
 
 All notable changes are documented here. The project follows semantic versioning.
 
-## 0.3.1-alpha.1 - Unreleased
+## Unreleased
 
-This candidate keeps v0.2.0 as the latest stable release and gives Windows testers a downloadable
+- Fixed the packaged Windows app closing as it opened by loading the WinUI control resources. The
+  `v0.3.1-alpha.1` download was built before this fix.
+- Fixed Android archive, preserved-snapshot, and official-export recovery failing to finish on
+  Windows.
+- Made the hosted Windows check wait for a real, responsive app window.
+
+## 0.3.1-alpha.1 - 2026-08-02
+
+This prerelease keeps v0.2.0 as the latest stable release and gives Windows testers a downloadable
 x64 app bundle. Windows, Android, and official-export recovery remain experimental.
 
 - Added a source-bound Windows alpha build from one verified Git archive.
