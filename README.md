@@ -12,10 +12,14 @@ backup, contact TV Time, restore data to the app, or provide an official cloud-a
 > remains the latest stable release. The
 > [v0.3.1-alpha.1 prerelease](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.1),
 > published on 2 August 2026, adds a downloadable Windows x64 tester build alongside updated Mac and
-> Python packages. Windows, Android, and official-export recovery remain experimental.
+> Python packages. That Windows build can close as it opens, so read the
+> [Windows guide](docs/windows.md) first. Windows, Android, and official-export recovery remain
+> experimental.
 
 > **TV Time has closed.** The service shut down on 15 July 2026, so a new export can no longer be
-> requested. A backup or export you already have is the only source this tool can read.
+> requested. This tool reads a phone backup or an export that you already have. If the app is still on
+> your iPhone or iPad, its saved data may still be there, so make an encrypted backup before you delete
+> the app.
 
 The [v0.3.1-alpha.1 release record](docs/release-v0.3.1-alpha.1.md) lists the release gates and
 remaining device-specific limits.

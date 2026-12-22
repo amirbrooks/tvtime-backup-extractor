@@ -4,8 +4,8 @@
 
 This prerelease was published on 2 August 2026 as
 [v0.3.1-alpha.1](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.1).
-v0.2.0 remains the latest stable release. The gates below are the ones the candidate had to pass
-before publication.
+v0.2.0 remains the latest stable release. The gates below were set for the candidate before
+publication.
 
 The artifact set contains:
 
