@@ -5,8 +5,8 @@
 The current supported release is
 [v0.2.0](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.2.0). Its
 architecture-specific macOS DMGs are Developer ID signed, notarized, stapled, and published through
-the official GitHub release. The current `v0.3.1-alpha.1` source is an unpublished prerelease
-candidate. Locally built artifacts receive best-effort development support and must not be shared
+the official GitHub release. `v0.3.1-alpha.1` is a published, experimental
+prerelease. Locally built artifacts receive best-effort development support and must not be shared
 as official downloads.
 
 ## Report a vulnerability

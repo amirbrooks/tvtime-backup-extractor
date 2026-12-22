@@ -1,9 +1,9 @@
 # Windows guide
 
-The `v0.3.1-alpha.1` candidate adds a downloadable x64 WinUI 3 tester app. Windows 10 version 1809
+The `v0.3.1-alpha.1` prerelease adds a downloadable x64 WinUI 3 tester app. Windows 10 version 1809
 or later can test compatible local Android sources and official TV Time exports. Windows 11 x64 can
-also test encrypted iPhone and iPad backup recovery. The candidate is not published yet and remains
-experimental.
+also test encrypted iPhone and iPad backup recovery. The prerelease was published on 2 August 2026 and
+remains experimental.
 
 ## Security model
 
@@ -50,7 +50,8 @@ running the bundled removal script. The installer refuses to replace an existing
 
 ## Install the tester build
 
-After `v0.3.1-alpha.1` is published:
+> **Known problem:** the `v0.3.1-alpha.1` download was built before a fix for the app closing as it
+> opens. If that happens, wait for the next alpha. The fix is already in the source on `main`.
 
 1. Download `TV-Time-Backup-Extractor-0.3.1-alpha.1-Windows-x64.zip` and
    `SHA256SUMS-Windows` from the official GitHub release.

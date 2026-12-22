@@ -1038,10 +1038,10 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
         self.assertIn("release-$RELEASE_VERSION-macos", release_builder)
         self.assertIn("$RELEASE_VERSION-macOS-$package_label.dmg", release_builder)
         changelog = self.read("CHANGELOG.md")
-        self.assertIn("## 0.3.1-alpha.1 - Unreleased", changelog)
+        self.assertIn("## 0.3.1-alpha.1 - 2026-08-02", changelog)
         self.assertRegex(changelog, r"v0\.2\.0 remains the latest stable\s+release")
         release_record = self.read("docs/release-v0.3.1-alpha.1.md")
-        self.assertIn("This prerelease is not published", release_record)
+        self.assertIn("This prerelease was published on 2 August 2026", release_record)
         self.assertIn("downloadable Windows x64 tester bundle", release_record)
 
 
