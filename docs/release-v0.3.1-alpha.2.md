@@ -3,8 +3,8 @@
 ## Current status
 
 This prerelease is not published. The candidate must pass every gate below from one clean commit
-before a tag or public asset is created. v0.2.0 remains the latest stable release, and v0.3.1-alpha.1
-stays available as the previous alpha.
+before a tag or public asset is created. v0.2.0 remains the latest stable release, and
+v0.3.1-alpha.1 stays available as the previous alpha.
 
 This candidate exists to replace the v0.3.1-alpha.1 Windows download. That build came from commit
 `7ffbcaf`, before the app-startup fix in pull request 20. No recovery features change.

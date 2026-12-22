@@ -10,10 +10,11 @@ remains experimental. v0.2.0 is still the stable recommendation.
 - Mac and Python builds carry the new version number, with no new recovery features.
 
 If you installed v0.3.1-alpha.1 on Windows, copy any reports you want to keep and run
-`Uninstall-Windows-Alpha.ps1` from that bundle first. The installer does not replace an existing alpha.
+`Uninstall-Windows-Alpha.ps1` from that bundle first. The installer does not replace an existing
+alpha.
 
-A report that TV Time 10.10.0 backups stop during recovery is still open in issue 8. This release does
-not claim to fix it.
+A report that TV Time 10.10.0 backups stop during recovery is still open in issue 8. This release
+does not claim to fix it.
 
 ## Downloads
 
