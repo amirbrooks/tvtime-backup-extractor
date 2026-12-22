@@ -171,7 +171,7 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
         self.assertIn("Get-AppxPackage `", trust_helper)
         self.assertIn("-AllUsers -Name $packageIdentity", trust_helper)
         self.assertIn("$_.PackageFullName -ceq $PackageFullName", trust_helper)
-        self.assertIn('$_.Version -eq [Version]"0.3.1.1"', trust_helper)
+        self.assertIn('$_.Version -eq [Version]"0.3.1.2"', trust_helper)
         self.assertIn('[string]$_.Architecture -ceq "X64"', trust_helper)
         self.assertIn("return 11", trust_helper)
         for safe_code in (24, 25, 27, 28):
@@ -1004,8 +1004,8 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
             self.assertTrue((ROOT / required).is_file())
 
     def test_v031_alpha_versions_are_explicit_on_every_platform(self) -> None:
-        self.assertIn('version = "0.3.1a1"', self.read("pyproject.toml"))
-        self.assertIn('__version__ = "0.3.1a1"', self.read("tvtime_extractor/__init__.py"))
+        self.assertIn('version = "0.3.1a2"', self.read("pyproject.toml"))
+        self.assertIn('__version__ = "0.3.1a2"', self.read("tvtime_extractor/__init__.py"))
         self.assertIn(
             "<string>0.3.1</string>",
             self.read("macos/Bundle/Info.plist"),
@@ -1015,15 +1015,15 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
             self.read("macos/Bundle/TVTimeHelper-Info.plist"),
         )
         self.assertIn(
-            "<string>0.3.1-alpha.1</string>",
+            "<string>0.3.1-alpha.2</string>",
             self.read("macos/Bundle/Info.plist"),
         )
         self.assertIn(
-            "<string>0.3.1-alpha.1</string>",
+            "<string>0.3.1-alpha.2</string>",
             self.read("macos/Bundle/TVTimeHelper-Info.plist"),
         )
         self.assertIn(
-            'Version="0.3.1.1"',
+            'Version="0.3.1.2"',
             self.read("windows/TVTimeRecovery.Windows/Package.appxmanifest"),
         )
         self.assertIn(
@@ -1031,17 +1031,18 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
             self.read("windows/TVTimeRecovery.Windows/Package.appxmanifest"),
         )
         self.assertIn(
-            'PRIVATE_WINDOWS_VERSION = "0.3.1-alpha.1"',
+            'PRIVATE_WINDOWS_VERSION = "0.3.1-alpha.2"',
             self.read("script/collect_windows_licenses.py"),
         )
         release_builder = self.read("script/build_release_app.sh")
         self.assertIn("release-$RELEASE_VERSION-macos", release_builder)
         self.assertIn("$RELEASE_VERSION-macOS-$package_label.dmg", release_builder)
         changelog = self.read("CHANGELOG.md")
+        self.assertIn("## 0.3.1-alpha.2 - Unreleased", changelog)
         self.assertIn("## 0.3.1-alpha.1 - 2026-08-02", changelog)
         self.assertRegex(changelog, r"v0\.2\.0 remains the latest stable\s+release")
-        release_record = self.read("docs/release-v0.3.1-alpha.1.md")
-        self.assertIn("This prerelease was published on 2 August 2026", release_record)
+        release_record = self.read("docs/release-v0.3.1-alpha.2.md")
+        self.assertIn("This prerelease is not published", release_record)
         self.assertIn("downloadable Windows x64 tester bundle", release_record)
 
 

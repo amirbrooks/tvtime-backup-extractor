@@ -37,7 +37,7 @@ class WindowsReleaseManifestTests(unittest.TestCase):
  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
  IgnorableNamespaces="rescap">
  <Identity Name="AmirBrooks.TVTimeBackupExtractor.Alpha"
-  Publisher="CN=TV Time Backup Extractor Alpha" Version="0.3.1.1" />
+  Publisher="CN=TV Time Backup Extractor Alpha" Version="0.3.1.2" />
  <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
 </Package>
 """
@@ -60,8 +60,8 @@ class WindowsReleaseManifestTests(unittest.TestCase):
             lock.parent.mkdir(parents=True, exist_ok=True)
             lock.write_text(f"synthetic-{relative}\n", encoding="utf-8")
         files = {
-            "package": root / "TV-Time-Backup-Extractor-0.3.1-alpha.1-Windows-x64.msix",
-            "certificate": root / "TV-Time-Backup-Extractor-0.3.1-alpha.1-Windows-x64.cer",
+            "package": root / "TV-Time-Backup-Extractor-0.3.1-alpha.2-Windows-x64.msix",
+            "certificate": root / "TV-Time-Backup-Extractor-0.3.1-alpha.2-Windows-x64.cer",
             "installer": root / "Install-Windows-Alpha.ps1",
             "uninstaller": root / "Uninstall-Windows-Alpha.ps1",
             "trust_helper": root / "Windows-Certificate-Trust.ps1",
@@ -76,7 +76,7 @@ class WindowsReleaseManifestTests(unittest.TestCase):
         manifest = root / "windows-release-manifest.json"
         generate(
             argparse.Namespace(
-                release_version="0.3.1-alpha.1",
+                release_version="0.3.1-alpha.2",
                 source_commit=SOURCE_COMMIT,
                 source_tree=SOURCE_TREE,
                 package_identity="AmirBrooks.TVTimeBackupExtractor.Alpha",
@@ -101,7 +101,7 @@ class WindowsReleaseManifestTests(unittest.TestCase):
         verify(
             argparse.Namespace(
                 bundle=bundle,
-                release_version="0.3.1-alpha.1",
+                release_version="0.3.1-alpha.2",
                 source_commit=SOURCE_COMMIT,
                 source_tree=SOURCE_TREE,
                 structural_only=True,
@@ -163,7 +163,7 @@ class WindowsReleaseManifestTests(unittest.TestCase):
             bundle, source_root = self.create_bundle(Path(temporary))
             arguments = argparse.Namespace(
                 bundle=bundle,
-                release_version="0.3.1-alpha.1",
+                release_version="0.3.1-alpha.2",
                 source_commit=SOURCE_COMMIT,
                 source_tree=SOURCE_TREE,
                 source_root=source_root,

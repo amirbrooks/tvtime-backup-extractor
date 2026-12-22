@@ -120,7 +120,7 @@ function Set-PrivateWindowsCertificateTrust {
                             ($PackageFullName -and
                                 $_.PackageFullName -ceq $PackageFullName) -or
                             (-not $PackageFullName -and
-                                $_.Version -eq [Version]"0.3.1.1" -and
+                                $_.Version -eq [Version]"0.3.1.2" -and
                                 [string]$_.Architecture -ceq "X64")
                         )
                     })

@@ -21,7 +21,7 @@ function Invoke-LocalMachineCertificateTrust {
         throw "The private package certificate could not be passed to the trust helper."
     }
     $helperPath = Join-Path $PSScriptRoot "windows_certificate_trust.ps1"
-    $expectedTrustHelperSha256 = "EAB48BDD7898235D27B6EF4833DD2B6735ADAF36705F117435B4E23610988BE8"
+    $expectedTrustHelperSha256 = "6E23310B27B3E19A851DBEFBDE165C84B451769E89A89D8B3A65007144EE09CE"
     $helperBytes = [IO.File]::ReadAllBytes($helperPath)
     if ($helperBytes.Length -eq 0 -or $helperBytes.Length -gt 16KB) {
         throw "The private package certificate trust helper has invalid size."

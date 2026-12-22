@@ -25,7 +25,7 @@ env:
   PYTHONDONTWRITEBYTECODE: "1"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-  RELEASE_VERSION: "0.3.1-alpha.1"
+  RELEASE_VERSION: "0.3.1-alpha.2"
 
 jobs:
   package:

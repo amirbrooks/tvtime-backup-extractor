@@ -8,7 +8,7 @@
   <Identity
     Name="AmirBrooks.TVTimeBackupExtractor.Alpha"
     Publisher="CN=TV Time Backup Extractor Alpha"
-    Version="0.3.1.1" />
+    Version="0.3.1.2" />
   <Properties>
     <DisplayName>TV Time Backup Extractor Alpha</DisplayName>
     <PublisherDisplayName>Experimental tester build</PublisherDisplayName>
