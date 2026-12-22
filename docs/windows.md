@@ -2,8 +2,8 @@
 
 The `v0.3.1-alpha.1` prerelease adds a downloadable x64 WinUI 3 tester app. Windows 10 version 1809
 or later can test compatible local Android sources and official TV Time exports. Windows 11 x64 can
-also test encrypted iPhone and iPad backup recovery. The prerelease was published on 2 August 2026 and
-remains experimental.
+also test encrypted iPhone and iPad backup recovery. The prerelease was published on 2 August 2026
+and remains experimental.
 
 ## Security model
 
