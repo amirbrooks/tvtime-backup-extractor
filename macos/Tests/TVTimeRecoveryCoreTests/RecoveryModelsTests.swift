@@ -92,6 +92,8 @@ struct RecoveryModelsTests {
     expectFalse(TestFixtures.analysis(parserStatus: "partial").hasPlausibleAggregateValues)
     expectTrue(TestFixtures.analysis(parserStatus: "empty").hasPlausibleAggregateValues)
     expectTrue(
+      TestFixtures.analysis(parserStatus: "account_pages_skipped").hasPlausibleAggregateValues)
+    expectTrue(
       TestFixtures.analysis(
         seriesLibrary: RecoveryOutputContractLimits.maximumVisualRowsPerTable,
         watchedMovies: RecoveryOutputContractLimits.maximumVisualRowsPerTable,

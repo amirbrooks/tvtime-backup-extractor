@@ -15,7 +15,9 @@ could not run a recovery. It remains experimental. v0.2.0 is still the stable re
 - Each Windows failure now has a plain message and a reference code you can quote.
 - The "TV Time data is not supported" failure now names its cause with a specific reference code, on
   Mac and Windows. The troubleshooting guide explains each one.
-- Mac and Python builds carry the new version number, with no new recovery features.
+- Recovery no longer stops when the backup also holds a page from someone else's TV Time account. The
+  report says when personal pages were left out.
+- Mac and Python builds carry the new version number, with no new recovery routes.
 
 If you installed v0.3.1-alpha.1 on Windows, copy any reports you want to keep and run
 `Uninstall-Windows-Alpha.ps1` from that bundle first. The installer does not replace an existing

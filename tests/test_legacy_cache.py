@@ -15,10 +15,11 @@ from tests.helpers import (
     write_legacy_archive,
 )
 from tvtime_extractor.analyze import analyze_extraction
-from tvtime_extractor.errors import UnsupportedSchemaError
+from tvtime_extractor.errors import ErrorCode, UnsupportedSchemaError
 from tvtime_extractor.extract import PRIMARY_DOMAIN
 from tvtime_extractor.legacy_cache import (
     LegacyCacheArchive,
+    account_pages_skipped,
     decode_legacy_cache_archive,
     normalize_legacy_archives,
 )
@@ -97,7 +98,7 @@ class LegacyURLCacheAnalysisTests(unittest.TestCase):
                 )
             )
 
-    def test_multiple_legacy_account_ids_fail_closed(self) -> None:
+    def test_pages_from_two_accounts_are_never_used(self) -> None:
         archives = [
             LegacyCacheArchive(
                 source_id=f"synthetic-source-{index}",
@@ -105,15 +106,24 @@ class LegacyURLCacheAnalysisTests(unittest.TestCase):
                     "https://api.example.invalid/prod/v1/tracking/cgw/follows/user/"
                     f"{user_id}?entity_type=movie"
                 ),
-                payload={"data": {"type": "list", "objects": []}},
-                payload_bytes=b'{"data":{"type":"list","objects":[]}}',
+                payload={"data": {"type": "list", "objects": [{"uuid": user_id}]}},
+                payload_bytes=b"synthetic",
                 observed_mtime_ns=index,
             )
             for index, user_id in enumerate(("900000010", "900000011"), start=1)
         ]
 
-        with self.assertRaisesRegex(UnsupportedSchemaError, "multiple accounts"):
-            normalize_legacy_archives(archives)
+        self.assertEqual(normalize_legacy_archives(archives), [])
+        own_library = {"data": {"type": "list", "objects": [{"uuid": "synthetic"}]}}
+        self.assertTrue(account_pages_skipped(archives, [own_library]))
+        self.assertFalse(account_pages_skipped(archives[:1], []))
+        for no_library in ([], [{"data": []}], [{"data": {"type": "list", "objects": []}}]):
+            with (
+                self.subTest(database=no_library),
+                self.assertRaises(UnsupportedSchemaError) as raised,
+            ):
+                account_pages_skipped(archives, no_library)
+            self.assertIs(raised.exception.error_code, ErrorCode.UNSUPPORTED_SCHEMA_ACCOUNTS)
 
     def test_accountless_show_catalog_does_not_supply_watch_state(self) -> None:
         owner_archive = LegacyCacheArchive(

@@ -96,7 +96,9 @@ class UnsupportedDataCodeTests(unittest.TestCase):
         self.assertIs(self._code_for(change), ErrorCode.UNSUPPORTED_SCHEMA_UNKNOWN_URL_CACHE)
 
     def test_a_saved_page_for_another_account_names_itself(self) -> None:
-        def change(_connection: sqlite3.Connection, documents: Path) -> None:
+        def change(connection: sqlite3.Connection, documents: Path) -> None:
+            # With no library in the main database, nothing certain is left to recover.
+            connection.execute("UPDATE cache_dio SET content = ?", (b'{"data":[]}',))
             write_legacy_archive(documents / "own-follows", url=FOLLOWS, payload=EMPTY_LIST)
             write_legacy_archive(
                 documents / "friend-profile", url=FRIEND_PROFILE, payload={"data": {"shows": []}}

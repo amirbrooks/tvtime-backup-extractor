@@ -57,7 +57,11 @@ from tvtime_extractor.safety import (
     write_json_private_atomic,
 )
 from tvtime_extractor.suite_tv import LIBERATOR_FILENAMES
-from tvtime_extractor.visual_report import HTML_REPORT_FILENAME, PDF_REPORT_FILENAME
+from tvtime_extractor.visual_report import (
+    ACCOUNT_PAGES_NOTICE,
+    HTML_REPORT_FILENAME,
+    PDF_REPORT_FILENAME,
+)
 
 
 def _tree_snapshot(root: Path) -> tuple[tuple[object, ...], ...]:
@@ -105,6 +109,69 @@ class RecoveryOutputValidatorTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls._fixture_temporary.cleanup()
+
+    def test_friend_page_is_left_out_and_the_reports_say_so(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = secure_directory(Path(temporary).resolve() / "complete-output")
+            extraction = create_synthetic_extraction(output)
+            documents = extraction / "raw" / PRIMARY_DOMAIN / "Documents"
+            api = "https://api.example.invalid"
+            for account, name in (("900000031", "Own Page Show"), ("900000032", "Friend Show")):
+                write_legacy_archive(
+                    documents / f"synthetic-profile-{account}",
+                    url=f"{api}/v2/user/{account}/profile",
+                    payload={
+                        "data": {
+                            "shows": [
+                                {
+                                    "id": int(account),
+                                    "name": name,
+                                    "seasons": [
+                                        {
+                                            "number": 1,
+                                            "episodes": [
+                                                {
+                                                    "id": 1,
+                                                    "number": 1,
+                                                    "air_date": "2020-01-01T00:00:00Z",
+                                                    "seen": True,
+                                                }
+                                            ],
+                                        }
+                                    ],
+                                }
+                            ]
+                        }
+                    },
+                )
+            refresh_synthetic_source_snapshot(extraction)
+
+            summary = analyze_extraction(extraction_directory=extraction)
+            result = build_report(extraction_directory=extraction)
+            validate_recovery_output(output)
+
+            self.assertEqual(summary["parser_status"], "account_pages_skipped")
+            self.assertEqual(result["pdf_status"], "generated")
+            untouched = self.fixture / "TVTime-Extraction" / "analysis"
+            analysis = extraction / "analysis"
+            for table in (
+                "series_library.csv",
+                "watched_movies.csv",
+                "favorite_shows.csv",
+                "episode_cache_unique.csv",
+                "watch_events_named.csv",
+            ):
+                self.assertEqual(
+                    (analysis / table).read_bytes(), (untouched / table).read_bytes(), table
+                )
+            for report in ("TVTime-Recovered-Data.md", HTML_REPORT_FILENAME):
+                text = (analysis / report).read_text(encoding="utf-8")
+                self.assertIn(ACCOUNT_PAGES_NOTICE.label, text)
+                self.assertIn(ACCOUNT_PAGES_NOTICE.value, text)
+                self.assertNotIn("Friend Show", text)
+                self.assertNotIn(
+                    ACCOUNT_PAGES_NOTICE.label, (untouched / report).read_text(encoding="utf-8")
+                )
 
     def _copy_fixture(self) -> Path:
         temporary = tempfile.TemporaryDirectory()

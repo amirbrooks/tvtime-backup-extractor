@@ -17,6 +17,7 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from .analyze import (
+    ACCOUNT_PAGES_SKIPPED,
     MAXIMUM_ANALYSIS_CSV_BYTES,
     MAXIMUM_ANALYSIS_CSV_CELL_BYTES,
     MAXIMUM_ANALYSIS_CSV_ROW_BYTES,
@@ -24,6 +25,7 @@ from .analyze import (
     MAXIMUM_ANALYSIS_SUMMARY_BYTES,
     MAXIMUM_CSV_ESCAPE_ENTRIES,
     MAXIMUM_TOTAL_CACHE_JSON_NODES,
+    PARSER_STATUSES,
     _bounded_utf8_length,
     _cache_content_bytes,
     _cache_limit_error,
@@ -818,7 +820,7 @@ def _analysis_aggregate(summary: dict[str, Any]) -> dict[str, int | str]:
         )
     }
     parser_status = summary.get("parser_status")
-    if parser_status not in {"recognized", "empty"}:
+    if parser_status not in PARSER_STATUSES:
         raise TVTimeError("The private analysis summary had an unsupported parser status.")
     if int(aggregate["watch_events_with_titles"]) > int(aggregate["watch_events"]):
         raise TVTimeError("The private analysis summary had invalid watch-event counts.")
@@ -1038,10 +1040,10 @@ def _validate_pre_report_analysis_summary(summary: dict[str, Any]) -> None:
         PRE_REPORT_ANALYSIS_SUMMARY_FIELDS,
         label="analysis summary",
     )
-    if summary.get("dio_cache_quick_check") != "ok" or summary.get("parser_status") not in {
-        "recognized",
-        "empty",
-    }:
+    if (
+        summary.get("dio_cache_quick_check") != "ok"
+        or summary.get("parser_status") not in PARSER_STATUSES
+    ):
         raise TVTimeError("The private analysis summary had an unsupported completion state.")
     if summary.get("raw_cache_exported") is not False:
         raise TVTimeError(
@@ -2059,6 +2061,7 @@ def _build_report(
         media_url_counts=media_counts,
         image_category_counts=image_category_counts,
         size_discrepancies=size_discrepancies,
+        account_pages_skipped=analysis_summary["parser_status"] == ACCOUNT_PAGES_SKIPPED,
     )
     staged_report_path = analysis / "TVTime-Recovered-Data.md"
     markdown_report = render_markdown_report(

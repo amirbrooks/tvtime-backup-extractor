@@ -99,7 +99,7 @@ def _user_id_from_path(path: str) -> str | None:
     return match.group(1) if match is not None else None
 
 
-def _owner_user_id(archives: Sequence[LegacyCacheArchive]) -> str | None:
+def _account_user_ids(archives: Sequence[LegacyCacheArchive]) -> set[str]:
     candidates: set[str] = set()
     for archive in archives:
         path = urlsplit(archive.url).path
@@ -117,12 +117,34 @@ def _owner_user_id(archives: Sequence[LegacyCacheArchive]) -> str | None:
         candidate = _user_id_from_path(path)
         if candidate is not None:
             candidates.add(candidate)
-    if len(candidates) > 1:
-        raise UnsupportedSchemaError(
-            "Legacy URL-cache records referenced multiple accounts and were not combined.",
-            code=ErrorCode.UNSUPPORTED_SCHEMA_ACCOUNTS,
-        )
-    return next(iter(candidates), None)
+    return candidates
+
+
+def account_pages_skipped(
+    archives: Sequence[LegacyCacheArchive],
+    database_payloads: Sequence[object],
+) -> bool:
+    """Return whether personal URL-cache pages are left out because their owner is unclear.
+
+    A page saved from another profile looks like the owner's own page, so none can be used once two
+    accounts appear. Recovery continues only if the main database has a library of its own.
+    """
+
+    if len(_account_user_ids(archives)) < 2:
+        return False
+    for payload in database_payloads:
+        data = _payload_data(payload)
+        if (
+            isinstance(data, dict)
+            and data.get("type") in {"watch", "list"}
+            and isinstance(data.get("objects"), list)
+            and data["objects"]
+        ):
+            return True
+    raise UnsupportedSchemaError(
+        "Legacy URL-cache records referenced multiple accounts and were not combined.",
+        code=ErrorCode.UNSUPPORTED_SCHEMA_ACCOUNTS,
+    )
 
 
 def _episodes_from_show(
@@ -237,7 +259,8 @@ def normalize_legacy_archives(
     """Convert supported legacy endpoint shapes to the analyzer's in-memory shapes."""
 
     ordered = sorted(archives, key=lambda item: (item.observed_mtime_ns, item.source_id))
-    owner_id = _owner_user_id(ordered)
+    account_ids = _account_user_ids(ordered)
+    owner_id = next(iter(account_ids)) if len(account_ids) == 1 else None
     normalized: list[tuple[str, object]] = []
     show_candidates: dict[int, list[tuple[str, dict[str, Any]]]] = {}
     episodes: list[tuple[str, dict[str, Any]]] = []

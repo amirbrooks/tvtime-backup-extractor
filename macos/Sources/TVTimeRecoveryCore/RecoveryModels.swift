@@ -448,7 +448,7 @@ public struct AnalysisSummary: Codable, Equatable, Sendable {
       && watchEvents >= 0
       && watchEventsWithTitles >= 0
       && watchEventsWithTitles <= watchEvents
-      && ["recognized", "empty"].contains(parserStatus)
+      && ["recognized", "empty", "account_pages_skipped"].contains(parserStatus)
   }
 
   var visualReportRecordCount: Int {

@@ -88,7 +88,7 @@ cause and contains nothing from your data, so it is safe to share.
 | `unsupported_schema_size` | The saved data is larger than a safety limit. |
 | `unsupported_schema_complexity` | One or more saved replies are more complex than a safety limit. |
 | `unsupported_schema_output_size` | The recovered tables would be larger than a safety limit. |
-| `unsupported_schema_accounts` | Saved pages belong to more than one TV Time account, so they were not combined. |
+| `unsupported_schema_accounts` | Saved pages belong to more than one TV Time account, and the main database had no library of its own to use instead. |
 | `unsupported_schema_unreadable` | None of the saved replies could be read as JSON. |
 | `unsupported_schema_error_replies` | Every saved reply is an error from the TV Time service. Try an older backup. |
 | `unsupported_schema_unknown_data` | The saved replies are readable, but none has a known layout. |
@@ -96,6 +96,13 @@ cause and contains nothing from your data, so it is safe to share.
 | `unsupported_schema_report` | Recovery worked, but the readable report hit a safety limit or an unknown image list. |
 
 Versions up to v0.3.1-alpha.1 show `unsupported_schema` for all of these.
+
+## The report says some saved pages were left out
+
+TV Time keeps copies of pages you opened, including other people's profiles. When a backup holds
+personal pages from more than one account, the app can't tell which are yours, so it uses none of
+them. The rest of the report comes from the app's main database. Some of your own history may be
+missing, and nobody else's is mixed in.
 
 ## The backup is not marked finished
 

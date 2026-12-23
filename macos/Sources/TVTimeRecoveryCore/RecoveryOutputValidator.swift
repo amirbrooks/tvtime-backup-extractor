@@ -690,7 +690,7 @@ enum RecoveryOutputValidator {
       ]
       guard
         dioCacheQuickCheck == "ok",
-        ["recognized", "empty"].contains(parserStatus),
+        ["recognized", "empty", "account_pages_skipped"].contains(parserStatus),
         !rawCacheExported,
         counts.allSatisfy({ $0 >= 0 }),
         sqliteIntegrity.values.allSatisfy({ $0 >= 0 }),

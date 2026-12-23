@@ -86,6 +86,14 @@ class AggregateStatistic:
     value: str
 
 
+ACCOUNT_PAGES_NOTICE = AggregateStatistic(
+    "Some saved pages were left out",
+    "The backup held personal pages from more than one TV Time account, such as a profile you "
+    "visited. The app could not tell which were yours, so it used none of them. Some of your own "
+    "history may be missing.",
+)
+
+
 @dataclass(frozen=True)
 class VisualReportModel:
     metrics: tuple[ReportMetric, ...]
@@ -272,6 +280,7 @@ def build_visual_report_model(
     media_url_counts: Mapping[str, int],
     image_category_counts: Mapping[str, int],
     size_discrepancies: Sequence[Mapping[str, object]] = (),
+    account_pages_skipped: bool = False,
     synthetic_fixture: bool = False,
 ) -> VisualReportModel:
     """Normalize every human-readable report row into one immutable data source."""
@@ -454,6 +463,8 @@ def build_visual_report_model(
             ),
         ),
     )
+    if account_pages_skipped:
+        summary_statistics = (ACCOUNT_PAGES_NOTICE, *summary_statistics)
     media_url_total = sum(int(value) for value in media_url_counts.values())
     image_total = sum(int(value) for value in image_category_counts.values())
     media_statistics: list[AggregateStatistic] = [
