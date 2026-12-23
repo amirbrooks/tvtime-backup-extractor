@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -13,6 +14,7 @@ internal enum RecoveryDiagnostic
     RecoveryCompleted,
     RecoveryCancelled,
     DestinationUnencrypted,
+    DestinationUnavailable,
     BackupRejected,
     OutputValidationFailed,
     LocalHelperError,
@@ -48,6 +50,7 @@ internal sealed class RecoveryUserException : Exception
         ReferenceCode = referenceCode ?? diagnostic switch
         {
             RecoveryDiagnostic.DestinationUnencrypted => "destination_unencrypted",
+            RecoveryDiagnostic.DestinationUnavailable => "destination_unavailable",
             RecoveryDiagnostic.BackupRejected => "backup_rejected",
             RecoveryDiagnostic.OutputValidationFailed => "output_validation_failed",
             RecoveryDiagnostic.LocalHelperError => "local_helper_error",
@@ -115,7 +118,7 @@ internal static class PrivateRecoveryStore
         {
             throw new RecoveryUserException(
                 "The app-managed recovery location could not be verified as private local storage.",
-                RecoveryDiagnostic.DestinationUnencrypted);
+                RecoveryDiagnostic.DestinationUnavailable);
         }
         return parent;
     }
@@ -168,17 +171,30 @@ internal sealed class RecoveryCoordinator
         }
         var parent = Path.GetDirectoryName(output) ?? throw new RecoveryUserException(
             "The app-managed recovery location was unavailable.",
-            RecoveryDiagnostic.DestinationUnencrypted);
+            RecoveryDiagnostic.DestinationUnavailable);
 
-        if (sourceKind == "ios_encrypted_backup")
+        try
         {
-            await RecoverEncryptedIosAsync(
-                helper, backup, output, parent, password, progress, cancellationToken);
+            if (sourceKind == "ios_encrypted_backup")
+            {
+                await RecoverEncryptedIosAsync(
+                    helper, backup, output, parent, password, progress, cancellationToken);
+            }
+            else
+            {
+                await AcquireAsync(
+                    helper, sourceKind, backup, output, parent, password, progress, cancellationToken);
+            }
         }
-        else
+        catch (Exception error) when (
+            error is IOException or TimeoutException or Win32Exception or InvalidDataException or
+            JsonException)
         {
-            await AcquireAsync(
-                helper, sourceKind, backup, output, parent, password, progress, cancellationToken);
+            // Stopping the helper can break its pipes before the read notices the cancellation.
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new RecoveryUserException(
+                "The private recovery helper stopped before it finished. Try again.",
+                RecoveryDiagnostic.LocalHelperError);
         }
         return await Task.Run(
             () => RecoveryOutputValidator.ValidateCompletedOutput(output, cancellationToken),
@@ -383,7 +399,7 @@ internal sealed class RecoveryCoordinator
             "output_exists" => Rejected(
                 "The private folder for this recovery was already in use. Try again to get a new one.", code),
             "unsafe_path" => Rejected(
-                "The source must be in an ordinary folder on this PC, outside OneDrive, shared folders, and code projects.", code),
+                "A file or folder didn't pass a safety check. Keep the source in an ordinary folder on this PC, outside OneDrive, shared folders, and code projects, then try again.", code),
             "backup_unencrypted" => Rejected(
                 "This backup isn't encrypted. Turn on local backup encryption in Apple Devices or iTunes, back up again, then choose the new backup.", code),
             "backup_unfinished" => Rejected(
@@ -395,7 +411,7 @@ internal sealed class RecoveryCoordinator
             "unsupported_schema" => Rejected(
                 "This version can't read this TV Time data yet. Keep your backup and check for a newer version.", code),
             "backup_password_rejected" => Rejected(
-                "That password didn't unlock the backup. Use the password set for local backups, not your Apple Account password or phone passcode.", code),
+                "That password didn't unlock the source. For an iPhone or iPad backup, use the password set for local backups, not your Apple Account password or phone passcode.", code),
             "partial_extraction" => new(
                 "Some TV Time files couldn't be copied, so no report was made.",
                 RecoveryDiagnostic.LocalHelperError, code),

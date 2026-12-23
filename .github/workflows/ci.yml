@@ -148,6 +148,7 @@ jobs:
         with:
           python-version: "3.13.12"
       - name: Install the pinned recovery helper
+        shell: bash
         run: |
           python -m pip install --require-hashes --only-binary=:all: --requirement requirements.lock
           python -m pip install --require-hashes --only-binary=:all: --requirement requirements-source-build.lock

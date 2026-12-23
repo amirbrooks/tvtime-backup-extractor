@@ -280,6 +280,9 @@ INHERITED_ACE = 0x10
 FILE_ALL_ACCESS = 0x001F01FF
 SYSTEM_SID = "S-1-5-18"
 
+PROCESS_BLOCK_FLAGS_OFFSET = 3
+PROCESS_BLOCK_LONG_PATH_AWARE = 0x80
+
 _SAFE_COMPONENT = re.compile(r"^[^\\/:*?\"<>|\x00]+$")
 
 
@@ -307,6 +310,36 @@ def require_supported_runtime() -> None:
     version = sys.getwindowsversion()
     if version.major < 10 or version.build < 22000:
         raise WindowsUnsupportedError("Encrypted iOS recovery requires Windows 11 or later.")
+
+
+def enable_long_paths() -> bool:
+    """Let this process use paths past 260 characters, whatever the computer's setting is.
+
+    Windows limits ordinary paths unless an administrator turns long paths on, and recovered files
+    sit deeper than that inside the app's own folder. Windows keeps the choice as one undocumented
+    bit in the process environment block. The Go runtime sets the same bit for every program it
+    builds. It changes path length only, so every access and link check still applies.
+    """
+
+    _require_windows()
+    ntdll = _dll("ntdll")
+    try:
+        long_paths_enabled = ntdll.RtlAreLongPathsEnabled
+        current_block = ntdll.RtlGetCurrentPeb
+    except AttributeError:
+        # Windows before version 1607 has no long-path support to turn on.
+        return False
+    long_paths_enabled.argtypes = []
+    long_paths_enabled.restype = ctypes.c_ubyte
+    current_block.argtypes = []
+    current_block.restype = ctypes.c_void_p
+    if not long_paths_enabled():
+        address = current_block()
+        if not address:
+            return False
+        flags = ctypes.c_ubyte.from_address(address + PROCESS_BLOCK_FLAGS_OFFSET)
+        flags.value |= PROCESS_BLOCK_LONG_PATH_AWARE
+    return bool(long_paths_enabled())
 
 
 def validate_component(name: str) -> str:

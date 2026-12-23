@@ -308,8 +308,8 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        _control.Dispose();
-        _secret.Dispose();
+        CloseStream(_control);
+        CloseStream(_secret);
         var waitResult = await Task.Run(() => WaitForSingleObject(_process, 5_000));
         _job.Dispose();
         if (waitResult == WaitTimeout)
@@ -318,6 +318,14 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
         }
         _events.Dispose();
         _process.Dispose();
+    }
+
+    private static void CloseStream(FileStream stream)
+    {
+        // Closing writes anything still buffered, which fails once the helper has gone. The rest of
+        // the cleanup must still run.
+        try { stream.Dispose(); }
+        catch (IOException) { }
     }
 
     private static void CreateAnonymousPipe(
