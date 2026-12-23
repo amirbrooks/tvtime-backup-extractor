@@ -20,7 +20,9 @@ public struct RecoveryFailureRecoveryPlan: Equatable, Sendable {
 
 extension RecoveryFailure {
   public var userVisibleMessage: String? {
-    guard hasKnownRecoveryPresentation else {
+    // The helper's sentence for this code suggests a newer backup. After the app closed, an older
+    // one is more likely to help, and the guidance already says so.
+    guard hasKnownRecoveryPresentation, code != "app_data_missing" else {
       return nil
     }
     let candidate = message.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -83,10 +85,10 @@ extension RecoveryFailure {
     case "app_data_missing":
       RecoveryFailureRecoveryPlan(
         route: .chooseBackup,
-        title: "TV Time data was not found",
+        title: "TV Time isn't in this backup",
         primaryActionTitle: "Choose Another Backup",
         guidance:
-          "Choose a backup from a device and date when TV Time was installed and its data was present.",
+          "Choose a backup made while TV Time was still on the phone. An older one may have it.",
         isCancellation: false
       )
     case "source_changed":
@@ -98,13 +100,27 @@ extension RecoveryFailure {
           "Make sure the backup is complete and no backup or sync is running, then choose it again.",
         isCancellation: false
       )
-    case "unsupported_schema":
+    case "unsupported_schema_error_replies":
       RecoveryFailureRecoveryPlan(
         route: .chooseBackup,
-        title: "This TV Time data is not supported",
+        title: "There's no watch history in this backup",
         primaryActionTitle: "Choose Another Backup",
         guidance:
-          "Choose another completed backup. This app will not guess at an unsupported data layout.",
+          "This backup holds only error replies from TV Time. Try an older backup made before TV Time closed.",
+        isCancellation: false
+      )
+    case "unsupported_schema", "unsupported_schema_table", "unsupported_schema_columns",
+      "unsupported_schema_values", "unsupported_schema_text", "unsupported_schema_size",
+      "unsupported_schema_complexity", "unsupported_schema_output_size",
+      "unsupported_schema_accounts", "unsupported_schema_unreadable",
+      "unsupported_schema_unknown_data", "unsupported_schema_unknown_url_cache",
+      "unsupported_schema_report":
+      RecoveryFailureRecoveryPlan(
+        route: .chooseBackup,
+        title: "We can't read this version of TV Time yet",
+        primaryActionTitle: "Choose Another Backup",
+        guidance:
+          "Your backup is fine, so keep it. A later version of this app may be able to read it.",
         isCancellation: false
       )
     case "insufficient_space":
@@ -146,10 +162,10 @@ extension RecoveryFailure {
     case "backup_password_rejected":
       RecoveryFailureRecoveryPlan(
         route: .retryPasswordWithFreshOutput,
-        title: "Backup password was not accepted",
-        primaryActionTitle: "Recheck and Enter Password",
+        title: "That password didn't open the backup",
+        primaryActionTitle: "Try Another Password",
         guidance:
-          "A fresh output folder will be prepared and the backup checked again before you enter the encryption password.",
+          "You can try as often as you like. The backup is checked again first, and nothing in it changes.",
         isCancellation: false
       )
     case "preflight_cancelled":
@@ -201,7 +217,13 @@ extension RecoveryFailure {
   private var hasKnownRecoveryPresentation: Bool {
     switch code {
     case "invalid_input", "backup_unencrypted", "backup_unfinished", "app_data_missing",
-      "source_changed", "unsupported_schema", "insufficient_space", "output_exists",
+      "source_changed", "insufficient_space", "output_exists",
+      "unsupported_schema", "unsupported_schema_table", "unsupported_schema_columns",
+      "unsupported_schema_values", "unsupported_schema_text", "unsupported_schema_size",
+      "unsupported_schema_complexity", "unsupported_schema_output_size",
+      "unsupported_schema_accounts", "unsupported_schema_unreadable",
+      "unsupported_schema_error_replies", "unsupported_schema_unknown_data",
+      "unsupported_schema_unknown_url_cache", "unsupported_schema_report",
       "unsafe_path", "destination_unencrypted", "backup_password_rejected",
       "preflight_cancelled", "cancelled", "partial_extraction", "recovery_failed",
       "local_helper_error", "output_validation_failed":
@@ -270,7 +292,7 @@ public final class RecoverySession {
   private var activeAction: RecoveryAction?
 
   @ObservationIgnored
-  private var isAcquisitionRoute = false
+  public private(set) var isAcquisitionRoute = false
 
   @ObservationIgnored
   private var destinationParentIdentity: DestinationDirectoryIdentity?
@@ -424,6 +446,8 @@ public final class RecoverySession {
     acknowledgeSensitiveOutput: Bool
   ) {
     guard !phase.isBusy, acknowledgeSensitiveOutput else { return }
+    retainedDestinationLease?.stop()
+    retainedDestinationLease = nil
     let source = sourceURL.standardizedFileURL
     let destination = appManagedDestinationParent.standardizedFileURL
     let output = freshOutputDirectory(in: destination)
@@ -634,6 +658,15 @@ public final class RecoverySession {
     return relativePath.flatMap(artifactURL)
   }
 
+  /// The file another tracker can import. The completed package always binds it.
+  public var trackerImportURL: URL? {
+    switch phase {
+    case .completed, .acquisitionCompleted:
+      artifactURL(relativePath: RecoveryArtifacts.expectedTrackerImport)
+    default: nil
+    }
+  }
+
   public var analysisDirectoryURL: URL? {
     switch phase {
     case .completed(let summary): artifactURL(relativePath: summary.artifacts.analysisDirectory)
@@ -811,22 +844,21 @@ public final class RecoverySession {
         )
         diagnostics.record(.milestone(.recovery, .completed))
         diagnostics.record(.milestone(.validation, .started))
-        let validator = acquisitionOutputValidator
-        let task = Task.detached(priority: .userInitiated) {
-          try validator(summary, outputDirectory)
-        }
-        validationTask = task
-        try await task.value
-        validationTask = nil
+        try await validateAcquisitionOutput(summary, beneath: outputDirectory)
         guard !cancellationSignalSent, case .validating = phase else {
           throw CancellationError()
         }
+        cancelPendingInterruptionRequests()
         phase = .acquisitionCompleted(summary)
         diagnostics.record(.milestone(.validation, .completed))
       } catch is CancellationError {
         failValidationCancellation()
       } catch {
-        failOutputValidation(error)
+        if cancellationSignalSent {
+          failValidationCancellation()
+        } else {
+          failOutputValidation(error)
+        }
       }
     case .failed(let failure):
       cancelPendingInterruptionRequests()
@@ -972,8 +1004,26 @@ public final class RecoverySession {
     beneath outputDirectory: URL
   ) async throws {
     let validator = recoveryOutputValidator
-    let task = Task.detached(priority: .userInitiated) {
+    try await runValidationTask {
       try validator(summary, outputDirectory)
+    }
+  }
+
+  private func validateAcquisitionOutput(
+    _ summary: AcquisitionRecoverySummary,
+    beneath outputDirectory: URL
+  ) async throws {
+    let validator = acquisitionOutputValidator
+    try await runValidationTask {
+      try validator(summary, outputDirectory)
+    }
+  }
+
+  private func runValidationTask(
+    _ work: @escaping @Sendable () throws -> Void
+  ) async throws {
+    let task = Task.detached(priority: .userInitiated) {
+      try work()
     }
     validationTask = task
     defer { validationTask = nil }

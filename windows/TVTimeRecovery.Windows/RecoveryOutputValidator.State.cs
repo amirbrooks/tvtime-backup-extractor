@@ -10,7 +10,8 @@ internal static partial class RecoveryOutputValidator
         string InventoryHash,
         long RawTreeFiles,
         long RawTreeBytes,
-        string RawTreeHash);
+        string RawTreeHash,
+        RecoverySummary Summary);
 
     private static RecoveryStateContract ValidateRecoveryState(JsonElement root)
     {
@@ -50,14 +51,16 @@ internal static partial class RecoveryOutputValidator
         var rawTreeBytes = RequireInteger(rawTreeIdentity, "bytes", 0, long.MaxValue);
         var rawTreeHash = RequireLowercaseSha256(rawTreeIdentity, "sha256");
 
-        ValidateAggregates(root.GetProperty("aggregates"), pdfStatus, rawTreeFiles, rawTreeBytes);
+        var summary = ValidateAggregates(
+            root.GetProperty("aggregates"), pdfStatus, rawTreeFiles, rawTreeBytes);
         return new RecoveryStateContract(
             pdfStatus,
             inventoryBytes,
             inventoryHash,
             rawTreeFiles,
             rawTreeBytes,
-            rawTreeHash);
+            rawTreeHash,
+            summary);
     }
 
     private static string ValidatePdfState(JsonElement pdf)
@@ -76,7 +79,7 @@ internal static partial class RecoveryOutputValidator
         return status;
     }
 
-    private static void ValidateAggregates(
+    private static RecoverySummary ValidateAggregates(
         JsonElement aggregatesValue,
         string pdfStatus,
         long rawTreeFiles,
@@ -84,12 +87,15 @@ internal static partial class RecoveryOutputValidator
     {
         var aggregates = RequireExactObject(
             aggregatesValue, "extraction", "analysis", "report");
-        ValidateExtractionAggregate(aggregates.GetProperty("extraction"), rawTreeFiles, rawTreeBytes);
-        ValidateAnalysisAggregate(aggregates.GetProperty("analysis"));
+        var sizeDifferences = ValidateExtractionAggregate(
+            aggregates.GetProperty("extraction"), rawTreeFiles, rawTreeBytes);
+        var summary = ValidateAnalysisAggregate(
+            aggregates.GetProperty("analysis"), rawTreeFiles, sizeDifferences);
         ValidateReportAggregate(aggregates.GetProperty("report"), pdfStatus);
+        return summary;
     }
 
-    private static void ValidateExtractionAggregate(
+    private static long ValidateExtractionAggregate(
         JsonElement value, long rawTreeFiles, long rawTreeBytes)
     {
         var aggregate = RequireExactObject(
@@ -110,9 +116,11 @@ internal static partial class RecoveryOutputValidator
         if (filesExpected != filesExtracted || filesExtracted != rawTreeFiles ||
             bytesExtracted != rawTreeBytes || discrepancyCount > filesExpected)
             throw InvalidOutput();
+        return discrepancyCount;
     }
 
-    private static void ValidateAnalysisAggregate(JsonElement value)
+    private static RecoverySummary ValidateAnalysisAggregate(
+        JsonElement value, long filesCopied, long sizeDifferences)
     {
         var aggregate = RequireExactObject(
             value, "series_library", "watched_movies", "movie_watchlist", "favorite_shows",
@@ -133,8 +141,20 @@ internal static partial class RecoveryOutputValidator
         var parserStatus = aggregate.GetProperty("parser_status").GetString();
         if (counts.Sum() > MaximumCombinedVisualRows ||
             watchEventsWithTitles > counts[5] ||
-            parserStatus is not ("recognized" or "empty"))
+            parserStatus is not ("recognized" or "empty" or "account_pages_skipped" or
+                "account_pages_unconfirmed"))
             throw InvalidOutput();
+        return new RecoverySummary(
+            Shows: counts[0],
+            Episodes: counts[6],
+            FilmsWatched: counts[1],
+            FilmsSaved: counts[2],
+            FavoriteShows: counts[3],
+            FavoriteFilms: counts[4],
+            WatchDates: counts[5],
+            WatchDatesWithTitles: watchEventsWithTitles,
+            FilesCopied: filesCopied,
+            SizeDifferences: sizeDifferences);
     }
 
     private static void ValidateReportAggregate(JsonElement value, string pdfStatus)

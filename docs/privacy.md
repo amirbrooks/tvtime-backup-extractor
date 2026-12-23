@@ -14,8 +14,9 @@ substitutes for FileVault or other whole-disk encryption.
 - On macOS, let the native app create its owner-only recovery folder inside private app-managed
   local storage; do not move it into cloud sync, a shared folder, a Git repository, or the source
   backup.
-- On Windows, use the private native candidate only when BitLocker or Windows device encryption is
-  active for the app-container volume. Its sandbox and ACLs still do not replace disk encryption.
+- On Windows, turn on BitLocker or Windows device encryption for the app-container volume if you can.
+  The app lets you continue without it after a warning, but someone with access to the drive could
+  then read your report. The app's private storage and ACLs do not replace disk encryption.
 - Enable FileVault when whole-disk protection is required. The native app does not claim that its
   sandbox or owner-only permissions encrypt recovered reports.
 - Disable custom software that uploads the app's container or revealed recovery folder.
@@ -23,26 +24,26 @@ substitutes for FileVault or other whole-disk encryption.
 - Leave enough free space for selected data, temporary manifest processing, and a fresh retry.
 
 The native macOS app creates a fresh output inside its private local app container with owner-only
-permissions. It binds preflight and recovery to that directory's stable filesystem identity,
-rejects symbolic-link ancestry, and gives the bundled helper an already-open parent handle. The
-helper creates and opens the fresh child relative to that handle, changes its dedicated process into
-the held output-root identity, and keeps every private descendant relative for the full extraction,
+permissions. It binds preflight and recovery to that directory's stable filesystem identity, rejects
+symbolic-link ancestry, and gives the bundled helper an already-open parent handle. The helper
+creates and opens the fresh child relative to that handle, changes its dedicated process into the
+held output-root identity, and keeps every private descendant relative for the full extraction,
 analysis, and report run. A substituted visible path receives no recovered plaintext and final
-success requires the original identity to remain visible.
-The native preflight helper also returns a strict source receipt containing only internal backup-root
-identity, critical-metadata snapshots, and the displayed source aggregates. The app retains it only
-in memory. The separate recovery helper must rescan and match it before creating the output child;
-replacing the backup root or changing bound critical metadata or a displayed aggregate after
-confirmation fails before output creation. Selected payload files are snapshot-verified during
-extraction and revalidated before extraction completion. The POSIX CLI consumes the same
-identity-bound receipt across its hidden password prompt and applies the same held-parent and
-held-output-root model. The native Windows alpha uses Win32 relative source
-traversal and output creation, protected owner/SYSTEM ACLs, non-delete-sharing held handles,
-no-replace handle-based file promotion, explicit inherited-handle lists, and a Job Object. Its
-encrypted iOS route passes an in-memory preflight receipt to a separate password-gated helper. It
-refuses recovery unless Windows reports active volume protection. Standalone Windows
-analysis/reporting retains its held existing-root checks. These controls cannot certify
-authorization, custom sync, snapshots, or backup policy; the user must confirm those boundaries.
+success requires the original identity to remain visible. The native preflight helper also returns a
+strict source receipt containing only internal backup-root identity, critical-metadata snapshots,
+and the displayed source aggregates. The app retains it only in memory. The separate recovery helper
+must rescan and match it before creating the output child; replacing the backup root or changing
+bound critical metadata or a displayed aggregate after confirmation fails before output creation.
+Selected payload files are snapshot-verified during extraction and revalidated before extraction
+completion. The POSIX CLI consumes the same identity-bound receipt across its hidden password prompt
+and applies the same held-parent and held-output-root model. The native Windows alpha uses Win32
+relative source traversal and output creation, protected owner/SYSTEM ACLs, non-delete-sharing held
+handles, no-replace handle-based file promotion, explicit inherited-handle lists, and a Job Object.
+Its encrypted iOS route passes an in-memory preflight receipt to a separate password-gated helper.
+Unless Windows reports active volume protection, it warns and needs explicit acceptance before
+recovery. Standalone Windows analysis/reporting retains its held existing-root checks. These
+controls cannot certify authorization, custom sync, snapshots, or backup policy; the user must
+confirm those boundaries.
 
 Linux FUSE destinations are refused because the same mechanism can expose local, network, cloud, or
 shared storage. There is no override. Linux accepts only a conservative allowlist of ordinary local

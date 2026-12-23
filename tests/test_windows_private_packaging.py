@@ -8,7 +8,9 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from tvtime_extractor.acquisition import RecoverySourceKind
 from tvtime_extractor.analyze import MAXIMUM_ANALYSIS_SUMMARY_BYTES
+from tvtime_extractor.errors import ErrorCode
 from tvtime_extractor.integrity import MAXIMUM_INVENTORY_BYTES
 from tvtime_extractor.report import (
     _BOUND_ARTIFACTS,
@@ -272,7 +274,7 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
 
         harness = self.read("windows/TVTimeRecovery.Windows.CompileCheck/Program.cs")
         self.assertIn("ValidateCompletedOutput", harness)
-        self.assertIn("7 tamper cases rejected", harness)
+        self.assertIn("8 tamper cases rejected", harness)
 
         workflow = self.read(".github/workflows/ci.yml")
         native_job = workflow.split("  windows-native-compile:", 1)[1]
@@ -386,9 +388,165 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
         self.assertNotIn("unlink(", native_cleanup)
         self.assertNotIn("rmdir(", native_cleanup)
 
+    def test_helper_pipes_stay_synchronous(self) -> None:
+        source = self.read("windows/TVTimeRecovery.Windows/NativeHelperProcess.cs")
+        # CreatePipe handles are synchronous. FileStream throws when told otherwise, which stopped
+        # every recovery in the Windows app before the helper received a request.
+        self.assertEqual(source.count("new FileStream("), 3)
+        self.assertEqual(source.count("isAsync: false"), 3)
+        self.assertNotIn("isAsync: true", source)
+        cancel = source.split("public async Task CancelAsync()", 1)[1]
+        cancel = cancel.split("private async Task<string?> ReadBoundedLineAsync", 1)[0]
+        self.assertLess(cancel.index("SendControlAsync"), cancel.index("TerminateProcess"))
+
+    def test_drive_protection_check_works_for_a_standard_user(self) -> None:
+        source_root = ROOT / "windows" / "TVTimeRecovery.Windows"
+        production = "\n".join(
+            path.read_text(encoding="utf-8") for path in sorted(source_root.glob("*.cs"))
+        )
+        self.assertNotIn("manage-bde.exe", production)
+        protection = self.read("windows/TVTimeRecovery.Windows/DriveProtection.cs")
+        self.assertIn('"System.Volume.BitLockerProtection"', protection)
+        self.assertEqual(protection.count("=> DriveProtectionState.On,"), 1)
+        self.assertIn("1 => DriveProtectionState.On,", protection)
+        self.assertIn("_ => DriveProtectionState.Unknown,", protection)
+        main_window = self.read("windows/TVTimeRecovery.Windows/MainWindow.xaml.cs")
+        # The app says so as it opens, and checks again before it takes a password.
+        opening = main_window.split("public MainWindow()", 1)[1].split("private ", 1)[0]
+        self.assertIn("ShowDriveState();", opening)
+        recover = main_window.split("private async void StartRecovery", 1)[1]
+        self.assertLess(
+            recover.index("ShowDriveState()"),
+            recover.index(
+                "RunRecoveryAsync(sourceKind, sourcePath, password, acceptedUnprotectedDrive)"
+            ),
+        )
+        for screen in ("FoundBackupView", "SourceView"):
+            with self.subTest(screen=screen):
+                code = self.read(f"windows/TVTimeRecovery.Windows/{screen}.xaml.cs")
+                self.assertIn(
+                    "RecoverButton.IsEnabled = "
+                    "DriveProtection.AllowsRecovery(_drive, AcceptedUnprotectedDrive) &&",
+                    code,
+                )
+
+    def test_every_windows_screen_loads_as_the_app_opens(self) -> None:
+        source_root = ROOT / "windows/TVTimeRecovery.Windows"
+        window = self.read("windows/TVTimeRecovery.Windows/MainWindow.xaml")
+        stubs = self.read("windows/TVTimeRecovery.Windows.CompileCheck/GeneratedXamlStubs.cs")
+        screens = sorted(path.stem for path in source_root.glob("*View.xaml"))
+        self.assertEqual(len(screens), 7)
+        for screen in screens:
+            with self.subTest(screen=screen):
+                # The hosted launch check then also covers markup that fails as it loads.
+                self.assertIn(f"<local:{screen} ", window)
+                self.assertIn(f"public sealed partial class {screen}\n", stubs)
+
+    def test_hosted_check_pictures_every_windows_screen(self) -> None:
+        workflow = self.read(".github/workflows/windows-alpha.yml")
+        script = self.read("script/picture_windows_screens.ps1")
+        preview = self.read("windows/TVTimeRecovery.Windows.Preview/MainWindow.Preview.cs")
+        project = self.read("windows/TVTimeRecovery.Windows/TVTimeRecovery.Windows.csproj")
+        self.assertIn("picture_windows_screens.ps1", workflow)
+        self.assertLess(
+            workflow.index("Install and launch-smoke the packaged app"),
+            workflow.index("picture_windows_screens.ps1"),
+        )
+        self.assertLess(
+            workflow.index("picture_windows_screens.ps1"),
+            workflow.index("Uninstall-Windows-Alpha.ps1"),
+        )
+        # Only invented backups are pictured, and a real Apple folder stops the check.
+        self.assertIn("build_windows_backup_fixtures.py", script)
+        self.assertIn("if (Test-Path -LiteralPath $appleFolder) {\n    throw", script)
+        for screen in ("found", "progress", "stop", "result", "failure-password"):
+            self.assertIn(f'"{screen}"', script)
+            self.assertIn(f'case "{screen}":', preview)
+        # The copy has to build with the reviewed SDK too.
+        self.assertIn('Copy-Item -LiteralPath (Join-Path $root "global.json")', script)
+        # The preview never becomes part of the app that people install.
+        self.assertNotIn("Preview", project)
+
+    def test_passwords_leave_the_windows_screens(self) -> None:
+        main_window = self.read("windows/TVTimeRecovery.Windows/MainWindow.xaml.cs")
+        change = main_window.split("private void ShowScreen<", 1)[1].split("private ", 1)[0]
+        self.assertIn("Found.Clear();", change)
+        self.assertIn("Source.Clear();", change)
+        for screen, field in (
+            ("FoundBackupView", "BackupPassword"),
+            ("SourceView", "SourcePassword"),
+        ):
+            with self.subTest(screen=screen):
+                code = self.read(f"windows/TVTimeRecovery.Windows/{screen}.xaml.cs")
+                self.assertIn(f"internal void Clear() => {field}.Password = string.Empty;", code)
+                markup = self.read(f"windows/TVTimeRecovery.Windows/{screen}.xaml")
+                self.assertIn('IsPasswordRevealButtonEnabled="False"', markup)
+
+    def test_unprotected_drive_needs_explicit_acceptance(self) -> None:
+        protection = self.read("windows/TVTimeRecovery.Windows/DriveProtection.cs")
+        self.assertIn("state == DriveProtectionState.On || acceptedUnprotected;", protection)
+        coordinator = self.read("windows/TVTimeRecovery.Windows/RecoveryCoordinator.cs")
+        store = coordinator.split("public static string RequirePrivateParent", 1)[1]
+        self.assertLess(
+            store.index("DriveProtection.AllowsRecovery(protection, acceptedUnprotectedDrive)"),
+            store.index("Directory.CreateDirectory(parent);"),
+        )
+        for screen in ("FoundBackupView", "SourceView"):
+            with self.subTest(screen=screen):
+                markup = self.read(f"windows/TVTimeRecovery.Windows/{screen}.xaml")
+                checkbox = markup.split('x:Name="UnprotectedDriveConfirmation"', 1)[1]
+                checkbox = checkbox.split(">", 1)[0]
+                self.assertIn('Visibility="Collapsed"', checkbox)
+                self.assertNotIn("IsChecked", checkbox)
+                code = self.read(f"windows/TVTimeRecovery.Windows/{screen}.xaml.cs")
+                self.assertNotIn("UnprotectedDriveConfirmation.IsChecked = true", code)
+                self.assertNotIn("LocalSettings", code)
+                self.assertNotIn("RecoverButton.IsEnabled = true", code)
+                # Each new choice starts without the acceptance.
+                show = code.split("internal void Show(", 1)[1].split("internal void", 1)[0]
+                self.assertIn("UnprotectedDriveConfirmation.IsChecked = false;", show)
+
+    def test_direct_win32_opens_accept_long_paths(self) -> None:
+        for relative in ("NativeHelperProcess.cs", "PinnedRecoveryFile.cs"):
+            with self.subTest(source=relative):
+                source = self.read(f"windows/TVTimeRecovery.Windows/{relative}")
+                self.assertIn("WindowsExtendedPath.For(", source)
+
+    def test_every_engine_failure_has_a_windows_message(self) -> None:
+        coordinator = self.read("windows/TVTimeRecovery.Windows/RecoveryCoordinator.cs")
+        messages = coordinator.split("internal static RecoveryUserException SafeFailure", 1)[1]
+        harness = self.read("windows/TVTimeRecovery.Windows.CompileCheck/Program.cs")
+        for code in ErrorCode:
+            if code is ErrorCode.CANCELLED:
+                self.assertIn('type == "cancelled"', coordinator)
+                continue
+            with self.subTest(code=code.value):
+                self.assertRegex(messages, rf'"{code.value}"\s*(?:=>|or )')
+                self.assertIn(f'"{code.value}"', harness)
+
+    def test_ci_recovers_through_the_windows_app_code(self) -> None:
+        workflow = self.read(".github/workflows/ci.yml")
+        native_job = workflow.split("  windows-native-compile:", 1)[1].split("  macos-app:", 1)[0]
+        self.assertIn("build_windows_recovery_fixtures.py", native_job)
+        self.assertIn("tvtime-extractor-helper.exe", native_job)
+        self.assertIn("-- recover $helper $fixtures", native_job)
+        # Hosted images turn long paths on, which would hide a failure most PCs would show.
+        self.assertIn("-Name LongPathsEnabled -Value 0", native_job)
+        self.assertLess(
+            native_job.index("LongPathsEnabled"),
+            native_job.index("dotnet run"),
+        )
+        helper = self.read("tvtime_extractor/helper_main.py")
+        self.assertIn("windows_native.enable_long_paths()", helper)
+        harness = self.read("windows/TVTimeRecovery.Windows.CompileCheck/Program.cs")
+        self.assertIn("new RecoveryCoordinator(helper)", harness)
+        for kind in RecoverySourceKind:
+            self.assertIn(f'("{kind.value}", ', harness)
+
     def test_native_ui_does_not_persist_source_access_or_swallow_fatal_errors(self) -> None:
         main_window = self.read("windows/TVTimeRecovery.Windows/MainWindow.xaml.cs")
-        xaml = self.read("windows/TVTimeRecovery.Windows/MainWindow.xaml")
+        result = self.read("windows/TVTimeRecovery.Windows/RecoveryResultView.xaml")
+        start = self.read("windows/TVTimeRecovery.Windows/StartView.xaml")
         application = self.read("windows/TVTimeRecovery.Windows/App.xaml.cs")
         self.assertNotIn("FutureAccessList", main_window)
         self.assertNotIn("StorageApplicationPermissions", main_window)
@@ -396,8 +554,8 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
         self.assertIn("LaunchPrivateFileAsync", main_window)
         self.assertGreaterEqual(main_window.count("ValidateCompletedOutput"), 2)
         self.assertIn("LaunchFolderAsync", main_window)
-        self.assertIn("browser or viewer history", xaml)
-        self.assertIn("Windows Recent Items", xaml)
+        self.assertIn("browser or viewer history", result)
+        self.assertIn("Windows Recent Items", result)
         coordinator = self.read("windows/TVTimeRecovery.Windows/RecoveryCoordinator.cs")
         validator = self.read_windows_validator()
         pinned_file = self.read("windows/TVTimeRecovery.Windows/PinnedRecoveryFile.cs")
@@ -424,7 +582,12 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
         self.assertGreaterEqual(main_window.count("using var validated"), 2)
         self.assertIn("_completedOutput?.Dispose();", main_window)
         self.assertIn('"ios_encrypted_backup"', main_window)
-        self.assertIn('Tag="ios_encrypted_backup"', xaml)
+        for kind in (
+            "tvtime_official_export",
+            "android_legacy_backup",
+            "android_preserved_snapshot",
+        ):
+            self.assertIn(f'Tag="{kind}"', start)
         self.assertIn('EncryptedIosRequest("preflight"', coordinator)
         self.assertIn('EncryptedIosRequest("recover"', coordinator)
         self.assertIn('completed.TryGetProperty("backup_receipt"', coordinator)
@@ -433,14 +596,8 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
         mac_root = self.read("macos/Sources/TVTimeRecoveryApp/RecoveryRootView.swift")
         self.assertIn(".id(acquisitionKind.rawValue)", mac_root)
 
-        self.assertNotIn('SelectedIndex="0"', xaml)
-        self.assertLess(
-            main_window.index("InitializeComponent();"),
-            main_window.index("SourceKind.SelectedIndex = 0;"),
-        )
-
         closing = main_window.split("private async void Window_Closing", 1)[1]
-        closing = closing.split("private async void SelectBackup_Click", 1)[0]
+        closing = closing.split("private async void ChooseSource", 1)[0]
         self.assertIn("args.Cancel = true", closing)
         self.assertIn("_cancellation?.Cancel();", closing)
         self.assertIn("await activeRecovery;", closing)

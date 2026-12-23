@@ -1,20 +1,36 @@
 # TV Time Backup Extractor v0.3.1-alpha.2
 
-This prerelease fixes the Windows tester app, which could close as it opened in v0.3.1-alpha.1. It
-remains experimental. v0.2.0 is still the stable recommendation.
+This prerelease fixes the Windows tester app and simplifies both the Mac and Windows apps around
+getting your shows back. In v0.3.1-alpha.1 the Windows app could close as it opened and could not
+run a recovery. This prerelease remains experimental; v0.2.0 is still the stable recommendation.
 
 ## What changed
 
-- The Windows app now loads the interface parts it needs to open.
-- Android archive, preserved-snapshot, and official-export recovery can finish on Windows.
-- Mac and Python builds carry the new version number, with no new recovery features.
+- Simplified both the Mac and Windows apps: one button to start, automatic backup scanning, one
+  screen for the backup and password, plain progress steps, and a result screen with your counts and
+  a shortcut to the Suite TV import file.
+- Added built-in help for no backup, a deleted app, and a forgotten backup password.
+- The Windows app now loads the WinUI resources it needs to open and can finish Android archive,
+  preserved-snapshot, and official-export recoveries.
+- Encrypted iPhone and iPad recovery can finish on Windows 11. So far this is tested only with a
+  synthetic encrypted backup.
+- The Windows app checks drive encryption without administrator rights, warns when encryption is not
+  confirmed as on, and asks for a separate confirmation before each recovery starts.
+- Made recovery on Windows much faster by looking up single names instead of listing whole folders.
+- Each Windows failure now has a plain message and a reference code you can quote.
+- The "TV Time data is not supported" failure now names its cause with a specific reference code, on
+  Mac and Windows. The troubleshooting guide explains each one.
+- Recovery no longer stops when the backup also holds a page from someone else's TV Time account, and
+  no longer uses that page as your own history. The report says when personal pages were left out, or
+  when you should check that the history is yours.
+- Mac and Python builds carry the new version number, with no new recovery routes.
 
 If you installed v0.3.1-alpha.1 on Windows, copy any reports you want to keep and run
 `Uninstall-Windows-Alpha.ps1` from that bundle first. The installer does not replace an existing
 alpha.
 
 A report that TV Time 10.10.0 backups stop during recovery is still open in issue 8. This release
-does not claim to fix it.
+does not claim to fix it, but its new reference codes should show the cause.
 
 ## Downloads
 
@@ -34,11 +50,12 @@ private key. Windows asks for explicit permission to trust the project-specific 
 
 Windows 10 version 1809 or later can test compatible local Android sources and official exports.
 Encrypted iPhone and iPad backup recovery requires Windows 11 x64. BitLocker or Windows device
-encryption must protect the app's private output volume.
+encryption is recommended. Without it, someone with access to the drive could read your report, so
+the app asks you to confirm before it continues.
 
 The hosted release gate builds, installs, launch-smokes, removes, and reverifies the exact package.
 That does not prove every physical device, backup schema, filesystem, or UI path. Please report
-compatibility using synthetic steps and Safe Diagnostics codes only.
+compatibility using synthetic steps and reference codes only.
 
 ## Mac and Python
 
@@ -56,8 +73,8 @@ Recovery is local and offline. The application contains no network client, telem
 machine-learning feature, or WebView. Never upload a backup, export, database, report, output tree,
 marker, screenshot of recovered content, or debug trace.
 
-If the app stops, share only the fixed Safe Diagnostics codes and a synthetic description of the
-stage. Those codes do not contain paths, titles, identifiers, passwords, counts, or raw errors.
+If the app stops, share only the fixed reference code and a synthetic description of the
+stage. The code does not contain paths, titles, identifiers, passwords, counts, or raw errors.
 
 This project is independent and is not affiliated with or endorsed by TV Time, Apple, Google, or
 Microsoft.

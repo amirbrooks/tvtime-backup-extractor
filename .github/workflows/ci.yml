@@ -85,6 +85,10 @@ jobs:
           tests.test_recovery_output_validator
           tests.test_safety_windows.WindowsDirectoryHandleContractTests
           tests.test_windows_native
+          tests.test_windows_named_lookup
+          tests.test_encrypted_backup_e2e
+          tests.test_legacy_cache
+          tests.test_unsupported_data_codes
           tests.test_cli.CliTests.test_debug_help_warns_that_tracebacks_can_expose_secrets_and_must_not_be_shared
       - name: Check installed review commands and documented refusal commands
         run: |
@@ -123,6 +127,15 @@ jobs:
         uses: actions/setup-dotnet@d4c94342e560b34958eacfc5d055d21461ed1c5d # v5.0.0
         with:
           dotnet-version: "8.0.423"
+      - name: Use the default Windows path limit
+        # Hosted images turn long paths on. Most people's computers have them off.
+        shell: powershell
+        run: |
+          $settings = "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem"
+          Set-ItemProperty -LiteralPath $settings -Name LongPathsEnabled -Value 0 -Type DWord
+          if ((Get-ItemProperty -LiteralPath $settings).LongPathsEnabled -ne 0) {
+            throw "The default Windows path limit was not restored."
+          }
       - name: Restore exact locked Windows dependencies
         run: >-
           dotnet restore
@@ -134,6 +147,30 @@ jobs:
           --project windows/TVTimeRecovery.Windows.CompileCheck/TVTimeRecovery.Windows.CompileCheck.csproj
           --configuration Release
           --no-restore
+      - name: Set up the reviewed Python for the recovery helper
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13.12"
+      - name: Install the pinned recovery helper
+        shell: bash
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: --requirement requirements.lock
+          python -m pip install --require-hashes --only-binary=:all: --requirement requirements-source-build.lock
+          python -m pip install --no-index --no-build-isolation --no-deps .
+      - name: Recover invented sources through the Windows app's own code
+        shell: powershell
+        run: |
+          # The installed app keeps results about 136 characters deep for a 20-letter user name.
+          $fixtures = Join-Path $env:RUNNER_TEMP "tvtime-windows-recovery"
+          $fixtures = Join-Path $fixtures ("p" * [Math]::Max(1, 139 - $fixtures.Length))
+          New-Item -ItemType Directory -Path (Split-Path $fixtures) | Out-Null
+          python -I .\script\build_windows_recovery_fixtures.py --root $fixtures
+          if ($LASTEXITCODE -ne 0) { throw "The invented Windows recovery sources were not created." }
+          $helper = (Get-Command tvtime-extractor-helper.exe).Source
+          dotnet run `
+            --project windows/TVTimeRecovery.Windows.CompileCheck/TVTimeRecovery.Windows.CompileCheck.csproj `
+            --configuration Release --no-restore -- recover $helper $fixtures
+          if ($LASTEXITCODE -ne 0) { throw "The Windows app recovery check failed." }
 
   macos-app:
     name: Native macOS app

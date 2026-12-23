@@ -31,6 +31,7 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
     private const uint JobObjectLimitKillOnJobClose = 0x00002000;
     private const uint WaitObject0 = 0;
     private const uint WaitTimeout = 258;
+    private const uint CancellationGraceMilliseconds = 10_000;
 
     private readonly SafeFileHandle _process;
     private readonly SafeFileHandle _job;
@@ -72,13 +73,14 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
         IntPtr attributeList = IntPtr.Zero;
         IntPtr handleList = IntPtr.Zero;
         IntPtr environment = IntPtr.Zero;
+        var attributeListInitialized = false;
         try
         {
             CreateAnonymousPipe(out controlRead, out controlWrite, childReads: true);
             CreateAnonymousPipe(out outputRead, out outputWrite, childReads: false);
             CreateAnonymousPipe(out secretRead, out secretWrite, childReads: true);
             destination = CreateFileW(
-                destinationParent,
+                WindowsExtendedPath.For(destinationParent),
                 FileReadAttributes | FileAddSubdirectory | FileTraverse,
                 FileShareRead | FileShareWrite,
                 IntPtr.Zero,
@@ -104,8 +106,10 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
             nuint attributeSize = 0;
             InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref attributeSize);
             attributeList = Marshal.AllocHGlobal((nint)attributeSize);
-            if (!InitializeProcThreadAttributeList(attributeList, 1, 0, ref attributeSize) ||
-                !UpdateProcThreadAttribute(
+            if (!InitializeProcThreadAttributeList(attributeList, 1, 0, ref attributeSize))
+                throw new Win32Exception();
+            attributeListInitialized = true;
+            if (!UpdateProcThreadAttribute(
                     attributeList,
                     0,
                     ProcThreadAttributeHandleList,
@@ -170,11 +174,13 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
             nullHandle.Dispose();
             nullHandle = null;
 
-            var control = new FileStream(controlWrite!, FileAccess.Write, 4096, isAsync: true);
+            // CreatePipe returns synchronous handles. FileStream rejects them when asked for
+            // overlapped I/O, so these streams must stay synchronous.
+            var control = new FileStream(controlWrite!, FileAccess.Write, 4096, isAsync: false);
             controlWrite = null;
-            var secret = new FileStream(secretWrite!, FileAccess.Write, 4096, isAsync: true);
+            var secret = new FileStream(secretWrite!, FileAccess.Write, 4096, isAsync: false);
             secretWrite = null;
-            var output = new FileStream(outputRead!, FileAccess.Read, 4096, isAsync: true);
+            var output = new FileStream(outputRead!, FileAccess.Read, 4096, isAsync: false);
             outputRead = null;
             var reader = new StreamReader(output, new UTF8Encoding(false, true), false, 4096, leaveOpen: false);
             var result = new NativeHelperProcess(
@@ -204,7 +210,7 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
             process?.Dispose();
             if (attributeList != IntPtr.Zero)
             {
-                DeleteProcThreadAttributeList(attributeList);
+                if (attributeListInitialized) DeleteProcThreadAttributeList(attributeList);
                 Marshal.FreeHGlobal(attributeList);
             }
             if (handleList != IntPtr.Zero) Marshal.FreeHGlobal(handleList);
@@ -262,6 +268,16 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
         });
         try { await SendControlAsync(payload, CancellationToken.None); }
         catch (Exception) { }
+        try
+        {
+            // A pending read on a synchronous pipe cannot be cancelled. If the helper does not
+            // stop by itself, ending it closes the pipe and releases that read.
+            var waitResult = await Task.Run(
+                () => WaitForSingleObject(_process, CancellationGraceMilliseconds));
+            if (waitResult == WaitTimeout && Volatile.Read(ref _disposed) == 0)
+                _ = TerminateProcess(_process, 1);
+        }
+        catch (ObjectDisposedException) { }
     }
 
     private async Task<string?> ReadBoundedLineAsync(CancellationToken cancellationToken)
@@ -295,8 +311,8 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        _control.Dispose();
-        _secret.Dispose();
+        CloseStream(_control);
+        CloseStream(_secret);
         var waitResult = await Task.Run(() => WaitForSingleObject(_process, 5_000));
         _job.Dispose();
         if (waitResult == WaitTimeout)
@@ -305,6 +321,14 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
         }
         _events.Dispose();
         _process.Dispose();
+    }
+
+    private static void CloseStream(FileStream stream)
+    {
+        // Closing writes anything still buffered, which fails once the helper has gone. The rest of
+        // the cleanup must still run.
+        try { stream.Dispose(); }
+        catch (IOException) { }
     }
 
     private static void CreateAnonymousPipe(

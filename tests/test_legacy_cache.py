@@ -15,12 +15,15 @@ from tests.helpers import (
     write_legacy_archive,
 )
 from tvtime_extractor.analyze import analyze_extraction
-from tvtime_extractor.errors import UnsupportedSchemaError
+from tvtime_extractor.errors import ErrorCode, UnsupportedSchemaError
 from tvtime_extractor.extract import PRIMARY_DOMAIN
 from tvtime_extractor.legacy_cache import (
+    ACCOUNT_PAGES_SKIPPED,
+    ACCOUNT_PAGES_UNCONFIRMED,
     LegacyCacheArchive,
     decode_legacy_cache_archive,
     normalize_legacy_archives,
+    resolve_account,
 )
 from tvtime_extractor.report import build_report
 from tvtime_extractor.safety import private_source_id
@@ -97,23 +100,115 @@ class LegacyURLCacheAnalysisTests(unittest.TestCase):
                 )
             )
 
-    def test_multiple_legacy_account_ids_fail_closed(self) -> None:
-        archives = [
-            LegacyCacheArchive(
-                source_id=f"synthetic-source-{index}",
+    def test_personal_pages_need_proof_of_whose_they_are(self) -> None:
+        def tracking(account: str, *objects: dict[str, object]) -> LegacyCacheArchive:
+            return LegacyCacheArchive(
+                source_id=f"synthetic-{account}",
                 url=(
                     "https://api.example.invalid/prod/v1/tracking/cgw/follows/user/"
-                    f"{user_id}?entity_type=movie"
+                    f"{account}?entity_type=movie"
                 ),
-                payload={"data": {"type": "list", "objects": []}},
-                payload_bytes=b'{"data":{"type":"list","objects":[]}}',
-                observed_mtime_ns=index,
+                payload={"data": {"type": "list", "objects": list(objects)}},
+                payload_bytes=b"synthetic",
+                observed_mtime_ns=1,
             )
-            for index, user_id in enumerate(("900000010", "900000011"), start=1)
-        ]
 
-        with self.assertRaisesRegex(UnsupportedSchemaError, "multiple accounts"):
-            normalize_legacy_archives(archives)
+        def seen(title: str, time: str) -> dict[str, object]:
+            return {"uuid": title, "watched_at": time}
+
+        time, other_time = "2025-01-02T03:04:05Z", "2025-01-02T03:04:06Z"
+        midnight = "2025-01-02T00:00:00Z"
+        database = [
+            {"data": {"type": "watch", "objects": [seen("one", time), seen("two", midnight)]}}
+        ]
+        own, friend = "900000010", "900000011"
+        profile = LegacyCacheArchive(
+            source_id="synthetic-profile",
+            url=f"https://api.example.invalid/v2/user/{friend}/profile",
+            # A friend's profile can show what the viewer watched, so it never proves an account.
+            payload={"data": {"type": "list", "objects": [seen("one", time)]}},
+            payload_bytes=b"synthetic",
+            observed_mtime_ns=1,
+        )
+        for label, archives, payloads, expected in (
+            ("no pages", [], database, (None, None)),
+            ("matching page", [tracking(own, seen("one", time))], database, (own, None)),
+            (
+                "matching page beside a friend's",
+                [tracking(own, seen("one", time)), tracking(friend, seen("one", other_time))],
+                database,
+                (own, None),
+            ),
+            (
+                "same title at another time",
+                [tracking(friend, seen("one", other_time))],
+                database,
+                (None, ACCOUNT_PAGES_SKIPPED),
+            ),
+            (
+                "same title on the same date",
+                [tracking(friend, seen("two", midnight))],
+                database,
+                (None, ACCOUNT_PAGES_SKIPPED),
+            ),
+            ("profile page", [profile], database, (None, ACCOUNT_PAGES_SKIPPED)),
+            (
+                "two matching accounts",
+                [tracking(own, seen("one", time)), tracking(friend, seen("one", time))],
+                database,
+                (None, ACCOUNT_PAGES_SKIPPED),
+            ),
+            (
+                "episodes in the database",
+                [tracking(friend)],
+                [{"data": [{"id": 1, "seen": True}]}],
+                (None, ACCOUNT_PAGES_SKIPPED),
+            ),
+            ("only one page", [tracking(own)], [], (own, ACCOUNT_PAGES_UNCONFIRMED)),
+            (
+                "watched_date and offset match",
+                [
+                    tracking(
+                        own,
+                        {
+                            "uuid": "one",
+                            "sorting": [
+                                {"id": "watched_date", "value": "2025-01-02T03:04:05+00:00"}
+                            ],
+                        },
+                    )
+                ],
+                database,
+                (own, None),
+            ),
+            (
+                "unrelated user endpoint ignored",
+                [
+                    LegacyCacheArchive(
+                        source_id="other-comments",
+                        url=f"https://api.example.invalid/v2/user/{friend}/comments",
+                        payload={"data": []},
+                        payload_bytes=b'{"data":[]}',
+                        observed_mtime_ns=3,
+                    )
+                ],
+                database,
+                (None, None),
+            ),
+        ):
+            with self.subTest(label):
+                self.assertEqual(resolve_account(archives, payloads), expected)
+
+        both = [tracking(own, seen("one", time)), tracking(friend, seen("three", time))]
+        self.assertEqual(normalize_legacy_archives(both, None), [])
+        self.assertNotIn("three", str(normalize_legacy_archives(both, own)))
+        for empty in ([], [{"data": []}], [{"data": {"type": "list", "objects": []}}]):
+            with (
+                self.subTest(database=empty),
+                self.assertRaises(UnsupportedSchemaError) as raised,
+            ):
+                resolve_account(both, empty)
+            self.assertIs(raised.exception.error_code, ErrorCode.UNSUPPORTED_SCHEMA_ACCOUNTS)
 
     def test_accountless_show_catalog_does_not_supply_watch_state(self) -> None:
         owner_archive = LegacyCacheArchive(
@@ -154,7 +249,7 @@ class LegacyURLCacheAnalysisTests(unittest.TestCase):
             observed_mtime_ns=2,
         )
 
-        normalized = normalize_legacy_archives([owner_archive, show_archive])
+        normalized = normalize_legacy_archives([owner_archive, show_archive], SYNTHETIC_OWNER_ID)
         episode_payloads = [
             payload["data"]
             for source_id, payload in normalized

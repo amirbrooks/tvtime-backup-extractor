@@ -10,17 +10,18 @@ final class FolderPicker {
     self.diagnostics = diagnostics
   }
 
-  func chooseBackup() async throws -> URL? {
+  /// Returns every backup in the chosen folder, best first, or nil when the panel is cancelled.
+  func chooseBackup() async throws -> [BackupCandidate]? {
     diagnostics.record(.milestone(.backupPicker, .pickerPresented))
     let accountHome = try? AccountHomeDirectoryResolver.requireLocalAccountHome(
       FileManager.default.homeDirectory(forUser: NSUserName())
     )
     guard
       let selected = await chooseDirectory(
-        title: "Choose an Encrypted iPhone or iPad Backup",
+        title: "Find Your TV Time Data",
         message:
-          "If one backup is present, choose this folder. If several appear, open the backup you want first.",
-        prompt: "Choose Backup",
+          "Press Open so the app can look for TV Time. It can read this folder, but it can't change it.",
+        prompt: "Open",
         canCreateDirectories: false,
         preferredInitialDirectory: accountHome.map(standardBackupPickerDirectory),
         fallbackInitialDirectory: accountHome
@@ -32,7 +33,7 @@ final class FolderPicker {
     }
     do {
       try validateDirectory(selected)
-      return try resolveSelectedBackup(selected)
+      return try await findBackups(at: selected)
     } catch {
       diagnostics.record(.failure(.backupPicker, diagnosticFailure(for: error)))
       throw error
@@ -131,57 +132,20 @@ final class FolderPicker {
     }
   }
 
-  private func resolveSelectedBackup(_ selected: URL) throws -> URL {
-    let candidate = selected.standardizedFileURL
-    if isIndividualBackup(candidate) {
-      return candidate
-    }
-
-    let children: [URL]
+  private func findBackups(at selected: URL) async throws -> [BackupCandidate] {
+    let backups: [BackupCandidate]
     do {
-      children = try FileManager.default.contentsOfDirectory(
-        at: candidate,
-        includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-        options: [.skipsHiddenFiles]
-      )
+      // An external drive can be slow, so keep the window responsive while it is read.
+      backups = try await Task.detached(priority: .userInitiated) {
+        try BackupCatalog.backups(at: selected)
+      }.value
     } catch {
+      throw FolderPickerError.unreadableDirectory
+    }
+    guard !backups.isEmpty else {
       throw FolderPickerError.invalidBackup
     }
-    let backups = children.filter(isIndividualBackup)
-    guard backups.count == 1 else {
-      if backups.count > 1 {
-        throw FolderPickerError.multipleBackups
-      }
-      throw FolderPickerError.invalidBackup
-    }
-    return backups[0].standardizedFileURL
-  }
-
-  private func isIndividualBackup(_ candidate: URL) -> Bool {
-    guard
-      let directoryValues = try? candidate.resourceValues(forKeys: [
-        .isDirectoryKey,
-        .isSymbolicLinkKey,
-      ]),
-      directoryValues.isDirectory == true,
-      directoryValues.isSymbolicLink != true
-    else {
-      return false
-    }
-    for name in ["Manifest.plist", "Manifest.db"] {
-      let required = candidate.appendingPathComponent(name, isDirectory: false)
-      guard
-        let values = try? required.resourceValues(forKeys: [
-          .isRegularFileKey,
-          .isSymbolicLinkKey,
-        ]),
-        values.isRegularFile == true,
-        values.isSymbolicLink != true
-      else {
-        return false
-      }
-    }
-    return true
+    return backups
   }
 
   private func diagnosticFailure(for error: Error) -> RecoveryDiagnosticFailure {
@@ -191,8 +155,6 @@ final class FolderPicker {
     switch pickerError {
     case .invalidBackup:
       return .pickerInvalidBackup
-    case .multipleBackups:
-      return .pickerMultipleBackups
     case .invalidDirectory:
       return .pickerInvalidDirectory
     case .unreadableDirectory:
@@ -201,18 +163,15 @@ final class FolderPicker {
   }
 }
 
-private enum FolderPickerError: LocalizedError {
+enum FolderPickerError: LocalizedError {
   case invalidBackup
-  case multipleBackups
   case invalidDirectory
   case unreadableDirectory
 
   var errorDescription: String? {
     switch self {
     case .invalidBackup:
-      "That folder is not an individual completed local backup. Choose the folder containing regular Manifest.plist and Manifest.db files."
-    case .multipleBackups:
-      "More than one completed backup was found. Open the backup you want, then choose that folder. Finder’s Manage Backups → Show in Finder can identify it."
+      "There's no iPhone or iPad backup in that folder."
     case .invalidDirectory:
       "The selected item is not a safe regular directory."
     case .unreadableDirectory:

@@ -10,6 +10,8 @@ internal static partial class RecoveryOutputValidator
     private sealed record ValidatedArtifactSet(
         string MarkdownReport,
         string HtmlReport,
+        string? PdfReport,
+        string TrackerImport,
         IReadOnlyDictionary<string, string> ExpectedPaths);
 
     private static ValidatedArtifactSet ValidateArtifacts(
@@ -33,6 +35,8 @@ internal static partial class RecoveryOutputValidator
             StringComparer.Ordinal);
         string? markdownReport = null;
         string? htmlReport = null;
+        string? pdfReport = null;
+        string? trackerImport = null;
         foreach (var binding in artifacts.EnumerateArray())
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -48,17 +52,20 @@ internal static partial class RecoveryOutputValidator
                 cancellationToken);
             if (identifier == "markdown_report") markdownReport = path;
             if (identifier == "html_report") htmlReport = path;
+            if (identifier == "pdf_report") pdfReport = path;
+            if (identifier == "suite_tv_liberator_confirmed") trackerImport = path;
             identities.Add(identifier, (expectedBytes, expectedHash));
         }
 
         if (!identifiers.SetEquals(expectedArtifacts.Keys) || markdownReport is null ||
-            htmlReport is null)
+            htmlReport is null || trackerImport is null)
             throw InvalidOutput();
         if (!identities.TryGetValue("extraction_inventory", out var sealedInventory) ||
             sealedInventory.Bytes != state.InventoryBytes ||
             sealedInventory.Hash != state.InventoryHash)
             throw InvalidOutput();
-        return new ValidatedArtifactSet(markdownReport, htmlReport, expectedArtifacts);
+        return new ValidatedArtifactSet(
+            markdownReport, htmlReport, pdfReport, trackerImport, expectedArtifacts);
     }
 
     private static (string Identifier, long Bytes, string Hash, string Path)
@@ -118,7 +125,8 @@ internal static partial class RecoveryOutputValidator
             if (!CryptographicOperations.FixedTimeEquals(
                     Encoding.ASCII.GetBytes(actualHash), Encoding.ASCII.GetBytes(expectedHash)))
                 throw InvalidOutput();
-            if (identifier is "markdown_report" or "html_report")
+            if (identifier is "markdown_report" or "html_report" or "pdf_report" or
+                "suite_tv_liberator_confirmed")
             {
                 leases.Add(file);
                 file = null;

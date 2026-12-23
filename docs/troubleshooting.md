@@ -27,8 +27,9 @@ unofficial or ad-hoc build.
 
 ## The app says the backup folder is invalid
 
-Select the individual device-backup folder, not the parent folder named `Backup`. The selected folder
-must directly contain regular files named:
+If this Mac has one backup, you can choose the folder named `Backup`, and the app picks the backup
+inside it. If it has several, open the one you want first. An individual backup directly contains
+regular files named:
 
 ```text
 Manifest.plist
@@ -72,6 +73,43 @@ Do not broaden the predicate, export a `.logarchive`, or attach terminal output 
 system logs can contain private data. Share only the copied Safe Diagnostics, the app's displayed
 reference code, and a manually paraphrased stage unless a maintainer provides a synthetic
 reproduction procedure.
+
+## The TV Time data is not supported
+
+The files were copied, but the app won't guess at what they mean. The reference code names the
+cause and contains nothing from your data, so it is safe to share.
+
+| Reference code | What it means |
+| --- | --- |
+| `unsupported_schema` | An Android backup or official export has a format this version can't read, or a rare internal check failed. |
+| `unsupported_schema_table` | The saved-data database no longer has the table this version reads. |
+| `unsupported_schema_columns` | That table is there, but a column this version needs is missing. |
+| `unsupported_schema_values` | The table holds a kind of value this version doesn't expect. |
+| `unsupported_schema_text` | Some saved text isn't valid Unicode. |
+| `unsupported_schema_size` | The saved data is larger than a safety limit. |
+| `unsupported_schema_complexity` | One or more saved replies are more complex than a safety limit. |
+| `unsupported_schema_output_size` | The recovered tables would be larger than a safety limit. |
+| `unsupported_schema_accounts` | Saved pages belong to more than one TV Time account, and the main database held no history to match them with or to use instead. |
+| `unsupported_schema_unreadable` | None of the saved replies could be read as JSON. |
+| `unsupported_schema_error_replies` | Every saved reply is an error from the TV Time service. Try an older backup. |
+| `unsupported_schema_unknown_data` | The saved replies are readable, but none has a known layout. |
+| `unsupported_schema_unknown_url_cache` | Older-style saved pages were found, but nothing had a known layout. |
+| `unsupported_schema_report` | Recovery worked, but the readable report hit a safety limit. |
+
+Versions up to v0.3.1-alpha.1 show `unsupported_schema` for all of these.
+
+## The report says some saved pages were left out
+
+TV Time keeps copies of pages you opened, including other people's profiles. The app uses personal
+pages only when one of their exact watch or follow times also appears in TV Time's main database.
+Without that match, it can't tell whose pages they are, so it leaves them out. Some of your own
+history may be missing.
+
+## The report asks you to check that the history is yours
+
+TV Time's main database held no history, so the report comes from saved pages for one account. The
+app had nothing to compare them with. If you don't recognize the shows, the pages may be from a
+profile you visited. Try an older backup.
 
 ## The backup is not marked finished
 

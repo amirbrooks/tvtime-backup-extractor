@@ -84,7 +84,27 @@ internal static partial class RecoveryOutputValidator
                 output,
                 validatedArtifacts.MarkdownReport,
                 validatedArtifacts.HtmlReport,
+                validatedArtifacts.PdfReport,
+                validatedArtifacts.TrackerImport,
+                state.Summary,
                 leases);
+        }
+        catch (RecoveryUserException)
+        {
+            for (var index = leases.Count - 1; index >= 0; index--) leases[index].Dispose();
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            for (var index = leases.Count - 1; index >= 0; index--) leases[index].Dispose();
+            throw;
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or
+            FormatException or ArgumentException or IOException or UnauthorizedAccessException or
+            OverflowException)
+        {
+            for (var index = leases.Count - 1; index >= 0; index--) leases[index].Dispose();
+            throw InvalidOutput();
         }
         catch
         {
@@ -206,7 +226,8 @@ internal static partial class RecoveryOutputValidator
             foreach (var member in Directory.GetFileSystemEntries(pending.Pop()))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (++entries > MaximumRawTreeEntries || IsReparse(member)) throw InvalidOutput();
+                if (++entries > MaximumRawTreeEntries * 2 || IsReparse(member))
+                    throw InvalidOutput();
                 if (Directory.Exists(member)) pending.Push(member);
                 else if (!File.Exists(member)) throw InvalidOutput();
             }

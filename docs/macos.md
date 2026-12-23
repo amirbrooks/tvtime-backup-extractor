@@ -9,7 +9,7 @@ for end users.
 > produced by `script/build_local_app.sh` remains ad-hoc signed for contributor use and is not a
 > substitute for the official release.
 
-The [published v0.3.0-alpha.1 prerelease](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.0-alpha.1)
+The [published v0.3.1-alpha.1 prerelease](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.1)
 includes signed and notarized Mac builds with the experimental Android and official-export source
 chooser. The current checkout is preparing the next alpha; v0.2.0 remains the stable release.
 
@@ -49,17 +49,18 @@ Finder backups are normally under:
 
 Each child of that folder represents a device backup. When the parent contains exactly one valid
 completed backup, the app accepts the parent and selects that backup automatically. When several
-backups exist, open the intended child before choosing it; **Manage Backups → Show in Finder** is the
-safest way to identify the correct one. An individual backup contains regular `Manifest.plist` and
-`Manifest.db` files, but ordinary users do not need to inspect those files manually.
+backups exist, open the intended child before choosing it, or in the next version choose it from the
+list the app shows; **Manage Backups → Show in Finder** is the safest way to identify the correct
+one. An individual backup contains regular `Manifest.plist` and `Manifest.db` files, but ordinary
+users do not need to inspect those files manually.
 
 Do not move, rename, edit, clean, or duplicate the backup as part of recovery. The app's system
 folder picker normally opens at the standard backup location and lets macOS grant access to the
 chosen folder.
 
-## Private candidate: Android and official exports
+## Test version: Android and official exports
 
-The local candidate adds a source selector for a supported legacy Android backup file, an already-
+The v0.3.1-alpha.1 test version adds a source selector for a supported legacy Android backup file, an already-
 preserved Android database folder, or an official TV Time ZIP/CSV export. The system picker grants
 only the selected source. The same sandboxed helper, app-managed destination, cancellation guard,
 completion marker, artifact hashes, and native output validator apply.
@@ -139,6 +140,8 @@ make a candidate public.
 
 ## 5. Run the guided recovery
 
+In the published version:
+
 1. Select **Choose Backup…** and choose the individual device-backup folder.
 2. Wait while the app prepares private app-managed storage and scans the backup without modifying
    it.
@@ -148,6 +151,14 @@ make a candidate public.
    plaintext on this Mac.
 5. Enter the encrypted-backup password in the secure field and select **Start Recovery**. The app
    rechecks local/cloud policy and directory identity immediately before it starts.
+
+The next version asks for less:
+
+1. Press **Find My TV Time Data**, then **Open** in the window your Mac shows. The app picks the newest
+   backup that lists TV Time, and lets you choose another.
+2. Type the backup password and tick the privacy line.
+3. Press **Get My Shows Back**, and keep the Mac awake.
+4. Press **See My Shows**, or show the file made for another tracker.
 
 The password is sent only to the bundled local helper and is not intentionally persisted. The field
 is cleared when recovery starts. The app and helper do not contact TV Time or Apple network services.
@@ -225,7 +236,7 @@ database, marker, screenshot of recovered content, or backup to an issue.
 ## CLI fallback on macOS
 
 The free CLI supports Python 3.10 through 3.13. It remains available for automation, Linux, and
-source-based workflows. Follow [Python CLI fallback](../README.md#python-cli-fallback) and use a
+source-based workflows. Follow [the command line guide](command-line.md) and use a
 fresh private output path.
 
 If Terminal reports **Operation not permitted** when reading MobileSync, follow

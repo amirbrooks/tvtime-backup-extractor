@@ -18,15 +18,19 @@ traverses each source file relative to that held Win32 handle while rejecting re
 first helper returns an in-memory receipt for the source identity and critical metadata. A separate
 password-gated helper must match that receipt before it creates output.
 
-Recovery is refused unless Windows reports active BitLocker or device-encryption protection for the
-app container volume. Output stays under the packaged app's local container. Completion is accepted
-only after the app reopens the marker and every bound artifact, rejects reparse traversal, and
-checks exact byte sizes and SHA-256 values. The reviewed implementation contains no network or
-telemetry code, and the package declares no `internetClient` capability. Because the packaged
-WinUI desktop process uses `runFullTrust` to launch the frozen local helper, absence of a manifest
-internet capability is not an operating-system network sandbox; the no-network contract must remain
-source- and package-audited. No broad-filesystem, device, or privacy-sensitive capability is
-declared.
+BitLocker or Windows device encryption is recommended for the app container volume, because
+recovered reports are readable files. The app reads the state that File Explorer shows, so it needs
+no administrator rights. While encryption is off, paused, still running, or unknown, the app shows a
+warning and blocks recovery until you confirm that someone with access to the drive could
+read the report. That confirmation is never saved, and it starts unticked for each new backup or
+file.
+Output stays under the packaged app's local container. Completion is accepted only after the app
+reopens the marker and every bound artifact, rejects reparse traversal, and checks exact byte sizes
+and SHA-256 values. The reviewed implementation contains no network or telemetry code, and the
+package declares no `internetClient` capability. Because the packaged WinUI desktop process uses
+`runFullTrust` to launch the frozen local helper, absence of a manifest internet capability is not
+an operating-system network sandbox; the no-network contract must remain source- and
+package-audited. No broad-filesystem, device, or privacy-sensitive capability is declared.
 
 The recovery implementation contains no AI, machine-learning, or WebView integration. The release
 gate also inspects final MSIX membership and rejects payload names associated with those features;
@@ -41,17 +45,19 @@ metadata before enumeration; regular-file source opens use the operating system'
 Copy an owner-controlled source to a private local NTFS folder first; do not weaken or bypass these
 checks.
 
-After validation, the result screen can open the canonical Markdown report, open the offline HTML
-report, or show the private output folder. Opening a report can add its filename to browser/viewer
-history or Windows Recent Items. The app does not persist the selected source or completed-output
-path for a later session, and it never silently deletes incomplete or completed recovery output.
+After validation, the result screen can open the offline HTML report, the PDF if one was made, or the
+canonical Markdown report. It can also show the file made for another tracker, or the private output
+folder. The app checks the whole result again before each of these. Opening a report can add its
+filename to browser/viewer history or Windows Recent Items. The app does not persist the selected
+source or completed-output path for a later session, and it never silently deletes incomplete or
+completed recovery output.
 Windows can remove packaged local data during uninstall, so copy any reports you want to keep before
 running the bundled removal script. The installer refuses to replace an existing alpha package.
 
 ## Install the tester build
 
-> **Known problem:** the `v0.3.1-alpha.1` download was built before a fix for the app closing as it
-> opens. The `v0.3.1-alpha.2` candidate has the fix and is not published yet.
+> **Known problem:** the `v0.3.1-alpha.1` download can close as it opens, and it can't run a recovery.
+> The `v0.3.1-alpha.2` candidate has the fixes and is not published yet.
 >
 > To move to a later alpha, copy any reports you want to keep, run `Uninstall-Windows-Alpha.ps1` from
 > the older bundle, then install the new one.
@@ -86,13 +92,25 @@ removes it, checks certificate cleanup, and reverifies the ZIP.
 
 These checks establish a downloadable tester build. They do not prove every physical device,
 backup schema, NTFS configuration, or UI path. Keep compatibility reports synthetic and share only
-Safe Diagnostics codes.
+reference codes.
 
 ## iOS source
 
-The source chooser accepts a completed encrypted iOS backup folder on Windows 11 x64. Disconnect
-the phone after Apple Devices or iTunes finishes the backup, select the individual backup folder,
-confirm sensitive output, and enter the local-backup password only in the native password field.
+The app reads a completed encrypted iOS backup on Windows 11 x64. Disconnect the phone after Apple
+Devices or iTunes finishes the backup.
+
+**Find my TV Time data** looks in the two folders where Apple's Windows apps keep backups:
+
+- `%USERPROFILE%\Apple\MobileSync\Backup` for Apple Devices, and for iTunes from the Microsoft Store
+- `%APPDATA%\Apple Computer\MobileSync\Backup` for iTunes from Apple's own site
+
+It reads each backup's own description to show the device name, the date, and whether TV Time was
+installed. The app starts with the newest backup that lists TV Time. That list is only a hint, so
+every backup it finds can still be chosen under **Not the right one?** To use a backup kept somewhere
+else, choose **Look in another folder**.
+
+Enter the local-backup password only in the app's password field, confirm that the results are
+sensitive, then choose **Get my shows back**.
 
 This route remains experimental. Never use real titles, history, identifiers, paths, or recovered
 output in public evidence.

@@ -407,6 +407,10 @@ public struct AnalysisSummary: Codable, Equatable, Sendable {
   public let episodeCacheUnique: Int
   public let parserStatus: String
 
+  static let knownParserStatuses: Set<String> = [
+    "recognized", "empty", "account_pages_skipped", "account_pages_unconfirmed",
+  ]
+
   enum CodingKeys: String, CodingKey {
     case seriesLibrary = "series_library"
     case watchedMovies = "watched_movies"
@@ -448,7 +452,7 @@ public struct AnalysisSummary: Codable, Equatable, Sendable {
       && watchEvents >= 0
       && watchEventsWithTitles >= 0
       && watchEventsWithTitles <= watchEvents
-      && ["recognized", "empty"].contains(parserStatus)
+      && Self.knownParserStatuses.contains(parserStatus)
   }
 
   var visualReportRecordCount: Int {
@@ -539,6 +543,8 @@ public struct RecoveryArtifacts: Codable, Equatable, Sendable {
   public static let expectedAnalysisDirectory = "TVTime-Extraction/analysis"
   public static let expectedRecoveryState =
     "TVTime-Extraction/analysis/recovery_state.json"
+  public static let expectedTrackerImport =
+    "TVTime-Extraction/analysis/Suite-TV-Liberator-confirmed.zip"
 
   public let extractionDirectory: String
   public let report: String

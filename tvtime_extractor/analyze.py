@@ -16,6 +16,7 @@ from typing import Any
 from .display_text import has_display_text
 from .errors import (
     AppDataMissingError,
+    ErrorCode,
     TVTimeError,
     UnsafePathError,
     UnsupportedSchemaError,
@@ -25,9 +26,12 @@ from .errors import (
 from .extract import PRIMARY_DOMAIN
 from .integrity import reconcile_raw_tree, source_snapshot_from_mapping
 from .legacy_cache import (
+    ACCOUNT_PAGES_SKIPPED,
+    ACCOUNT_PAGES_UNCONFIRMED,
     LegacyCacheNodeLimitError,
     decode_legacy_cache_archive,
     normalize_legacy_archives,
+    resolve_account,
 )
 from .safety import (
     MAXIMUM_COMPLETION_MARKER_BYTES,
@@ -52,6 +56,10 @@ from .safety import (
     write_json_private,
 )
 from .spreadsheet import spreadsheet_safe_cell
+
+PARSER_STATUSES = frozenset(
+    {"recognized", "empty", ACCOUNT_PAGES_SKIPPED, ACCOUNT_PAGES_UNCONFIRMED}
+)
 
 # Production cache-analysis safety envelope. These limits are deliberately far
 # above ordinary TV Time recovery volumes while still bounding every allocation
@@ -93,11 +101,17 @@ _SQLITE_SOURCE_STABLE_FIELDS = (
 )
 
 
-def _cache_limit_error(subject: str, limit: int) -> UnsupportedSchemaError:
+def _cache_limit_error(
+    subject: str,
+    limit: int,
+    *,
+    code: ErrorCode = ErrorCode.UNSUPPORTED_SCHEMA_SIZE,
+) -> UnsupportedSchemaError:
     return UnsupportedSchemaError(
         f"The recovered TV Time cache exceeded this release's safe {subject} limit "
         f"({limit:,}). Preserve the extraction and retry with an updated extractor; "
-        "do not delete the backup."
+        "do not delete the backup.",
+        code=code,
     )
 
 
@@ -124,7 +138,8 @@ def _validate_cache_table_limits(connection: sqlite3.Connection) -> None:
     if row is None or len(row) != 11:
         raise UnsupportedSchemaError(
             "DioCache.db could not provide safe cache-size statistics. Preserve the extraction "
-            "and check for an app-schema update."
+            "and check for an app-schema update.",
+            code=ErrorCode.UNSUPPORTED_SCHEMA_VALUES,
         )
     try:
         (
@@ -143,7 +158,8 @@ def _validate_cache_table_limits(connection: sqlite3.Connection) -> None:
     except (TypeError, ValueError, OverflowError) as exc:
         raise UnsupportedSchemaError(
             "DioCache.db returned invalid cache-size statistics. Preserve the extraction and "
-            "check for an app-schema update."
+            "check for an app-schema update.",
+            code=ErrorCode.UNSUPPORTED_SCHEMA_VALUES,
         ) from exc
     if (
         min(
@@ -163,12 +179,14 @@ def _validate_cache_table_limits(connection: sqlite3.Connection) -> None:
     ):
         raise UnsupportedSchemaError(
             "DioCache.db returned invalid cache-size statistics. Preserve the extraction and "
-            "check for an app-schema update."
+            "check for an app-schema update.",
+            code=ErrorCode.UNSUPPORTED_SCHEMA_VALUES,
         )
     if invalid_key_types or invalid_subkey_types or invalid_status_types or invalid_content_types:
         raise UnsupportedSchemaError(
             "DioCache.db contained unsupported cache key, sub-key, status, or response value "
-            "types. Preserve the extraction and check for an app-schema update."
+            "types. Preserve the extraction and check for an app-schema update.",
+            code=ErrorCode.UNSUPPORTED_SCHEMA_VALUES,
         )
     if cache_rows > MAXIMUM_CACHE_ROWS:
         raise _cache_limit_error("cache-row count", MAXIMUM_CACHE_ROWS)
@@ -218,9 +236,17 @@ def _validate_cache_json_complexity(
             continue
         node_count += 1
         if node_count > MAXIMUM_CACHE_JSON_NODES:
-            raise _cache_limit_error("JSON node count per response", MAXIMUM_CACHE_JSON_NODES)
+            raise _cache_limit_error(
+                "JSON node count per response",
+                MAXIMUM_CACHE_JSON_NODES,
+                code=ErrorCode.UNSUPPORTED_SCHEMA_COMPLEXITY,
+            )
         if depth > MAXIMUM_CACHE_JSON_DEPTH:
-            raise _cache_limit_error("JSON nesting depth", MAXIMUM_CACHE_JSON_DEPTH)
+            raise _cache_limit_error(
+                "JSON nesting depth",
+                MAXIMUM_CACHE_JSON_DEPTH,
+                code=ErrorCode.UNSUPPORTED_SCHEMA_COMPLEXITY,
+            )
         if isinstance(item, str):
             _bounded_utf8_length(
                 item,
@@ -234,7 +260,13 @@ def _validate_cache_json_complexity(
     return node_count
 
 
-def _bounded_utf8_length(value: str, *, subject: str, maximum_bytes: int) -> int:
+def _bounded_utf8_length(
+    value: str,
+    *,
+    subject: str,
+    maximum_bytes: int,
+    code: ErrorCode = ErrorCode.UNSUPPORTED_SCHEMA_SIZE,
+) -> int:
     """Return strict UTF-8 length or raise the stable cache-limit domain error."""
 
     try:
@@ -242,10 +274,11 @@ def _bounded_utf8_length(value: str, *, subject: str, maximum_bytes: int) -> int
     except UnicodeEncodeError as exc:
         raise UnsupportedSchemaError(
             "The recovered TV Time data contained invalid Unicode text. Preserve the extraction "
-            "and retry with an updated extractor; do not delete the backup."
+            "and retry with an updated extractor; do not delete the backup.",
+            code=ErrorCode.UNSUPPORTED_SCHEMA_TEXT,
         ) from exc
     if size > maximum_bytes:
-        raise _cache_limit_error(subject, maximum_bytes)
+        raise _cache_limit_error(subject, maximum_bytes, code=code)
     return size
 
 
@@ -260,7 +293,8 @@ def _cache_content_bytes(content: object) -> bytes:
         return content.encode("utf-8")
     raise UnsupportedSchemaError(
         "DioCache.db contained an unsupported response value type. Preserve the extraction "
-        "and check for an app-schema update."
+        "and check for an app-schema update.",
+        code=ErrorCode.UNSUPPORTED_SCHEMA_VALUES,
     )
 
 
@@ -276,7 +310,11 @@ def _parse_cache_json(
     except (UnicodeDecodeError, json.JSONDecodeError):
         return None, False, 0
     except RecursionError as exc:
-        raise _cache_limit_error("JSON nesting depth", MAXIMUM_CACHE_JSON_DEPTH) from exc
+        raise _cache_limit_error(
+            "JSON nesting depth",
+            MAXIMUM_CACHE_JSON_DEPTH,
+            code=ErrorCode.UNSUPPORTED_SCHEMA_COMPLEXITY,
+        ) from exc
     nodes = _validate_cache_json_complexity(
         payload,
         cancellation_check=cancellation_check,
@@ -299,12 +337,14 @@ class _DerivedRowBudget:
             raise _cache_limit_error(
                 f"derived {category} row count",
                 MAXIMUM_DERIVED_ROWS_PER_TABLE,
+                code=ErrorCode.UNSUPPORTED_SCHEMA_OUTPUT_SIZE,
             )
         total = self._total + count
         if total > MAXIMUM_TOTAL_DERIVED_ROWS:
             raise _cache_limit_error(
                 "combined derived-row count",
                 MAXIMUM_TOTAL_DERIVED_ROWS,
+                code=ErrorCode.UNSUPPORTED_SCHEMA_OUTPUT_SIZE,
             )
         self._counts[category] = category_total
         self._total = total
@@ -321,10 +361,15 @@ class _BoundedCSVCounter:
             value,
             subject="analysis CSV row byte size",
             maximum_bytes=MAXIMUM_ANALYSIS_CSV_ROW_BYTES,
+            code=ErrorCode.UNSUPPORTED_SCHEMA_OUTPUT_SIZE,
         )
         self.total_bytes += row_bytes
         if self.total_bytes > MAXIMUM_ANALYSIS_CSV_BYTES:
-            raise _cache_limit_error("analysis CSV file byte size", MAXIMUM_ANALYSIS_CSV_BYTES)
+            raise _cache_limit_error(
+                "analysis CSV file byte size",
+                MAXIMUM_ANALYSIS_CSV_BYTES,
+                code=ErrorCode.UNSUPPORTED_SCHEMA_OUTPUT_SIZE,
+            )
         return len(value)
 
 
@@ -340,6 +385,7 @@ def _spreadsheet_safe_row(
             text,
             subject="analysis CSV cell byte size",
             maximum_bytes=MAXIMUM_ANALYSIS_CSV_CELL_BYTES,
+            code=ErrorCode.UNSUPPORTED_SCHEMA_OUTPUT_SIZE,
         )
         protected[field] = spreadsheet_safe_cell(value)
     return protected
@@ -352,7 +398,11 @@ def _validate_analysis_csv_output(
     """Prove one generated CSV fits the sealed-output envelope before creating it."""
 
     if len(rows) > MAXIMUM_ANALYSIS_CSV_ROWS:
-        raise _cache_limit_error("analysis CSV row count", MAXIMUM_ANALYSIS_CSV_ROWS)
+        raise _cache_limit_error(
+            "analysis CSV row count",
+            MAXIMUM_ANALYSIS_CSV_ROWS,
+            code=ErrorCode.UNSUPPORTED_SCHEMA_OUTPUT_SIZE,
+        )
     counter = _BoundedCSVCounter()
     writer = csv.DictWriter(counter, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
@@ -383,6 +433,7 @@ def _validate_csv_escape_metadata(value: object) -> None:
             raise _cache_limit_error(
                 "analysis CSV escape-coordinate count",
                 MAXIMUM_CSV_ESCAPE_ENTRIES,
+                code=ErrorCode.UNSUPPORTED_SCHEMA_OUTPUT_SIZE,
             )
         for item in items:
             if not isinstance(item, Mapping) or set(item) != {"row", "field"}:
@@ -423,6 +474,7 @@ def _validate_analysis_summary_output(value: Mapping[str, object]) -> None:
         raise _cache_limit_error(
             "analysis-summary byte size",
             MAXIMUM_ANALYSIS_SUMMARY_BYTES,
+            code=ErrorCode.UNSUPPORTED_SCHEMA_OUTPUT_SIZE,
         )
 
 
@@ -430,7 +482,8 @@ def _sqlite_limit_error(subject: str, limit: int) -> UnsupportedSchemaError:
     return UnsupportedSchemaError(
         f"A recovered SQLite database exceeded this release's safe {subject} limit "
         f"({limit:,}). Preserve the extraction and retry with an updated extractor; "
-        "do not delete the backup."
+        "do not delete the backup.",
+        code=ErrorCode.UNSUPPORTED_SCHEMA_SIZE,
     )
 
 
@@ -443,7 +496,8 @@ def _validate_sqlite_schema_limits(connection: sqlite3.Connection) -> None:
     ).fetchone()
     if values is None or len(values) != 4:
         raise UnsupportedSchemaError(
-            "A recovered SQLite database could not provide safe schema statistics."
+            "A recovered SQLite database could not provide safe schema statistics.",
+            code=ErrorCode.UNSUPPORTED_SCHEMA_VALUES,
         )
     try:
         object_count, largest_name, total_name_bytes, invalid_types = (
@@ -451,11 +505,13 @@ def _validate_sqlite_schema_limits(connection: sqlite3.Connection) -> None:
         )
     except (TypeError, ValueError, OverflowError) as exc:
         raise UnsupportedSchemaError(
-            "A recovered SQLite database returned invalid schema statistics."
+            "A recovered SQLite database returned invalid schema statistics.",
+            code=ErrorCode.UNSUPPORTED_SCHEMA_VALUES,
         ) from exc
     if min(object_count, largest_name, total_name_bytes, invalid_types) < 0 or invalid_types:
         raise UnsupportedSchemaError(
-            "A recovered SQLite database returned invalid schema statistics."
+            "A recovered SQLite database returned invalid schema statistics.",
+            code=ErrorCode.UNSUPPORTED_SCHEMA_VALUES,
         )
     for subject, observed, limit in (
         ("schema-object count", object_count, MAXIMUM_SQLITE_SCHEMA_OBJECTS),
@@ -717,6 +773,23 @@ def _is_supported_payload(payload: object) -> bool:
     return False
 
 
+def _unrecognized_cache_code(
+    cache_index: Sequence[Mapping[str, object]],
+    *,
+    has_url_cache: bool,
+) -> ErrorCode:
+    """Say why no saved reply was recognized, using only facts already in the private index."""
+
+    if has_url_cache:
+        return ErrorCode.UNSUPPORTED_SCHEMA_UNKNOWN_URL_CACHE
+    statuses = [row["status_code"] for row in cache_index]
+    if all(isinstance(status, int) and status >= 400 for status in statuses):
+        return ErrorCode.UNSUPPORTED_SCHEMA_ERROR_REPLIES
+    if not any(row["json_valid"] for row in cache_index):
+        return ErrorCode.UNSUPPORTED_SCHEMA_UNREADABLE
+    return ErrorCode.UNSUPPORTED_SCHEMA_UNKNOWN_DATA
+
+
 def _integer(value: object) -> int:
     try:
         return int(value or 0)
@@ -934,7 +1007,12 @@ def _analyze_extraction(
             if missing_columns:
                 raise UnsupportedSchemaError(
                     "DioCache.db uses an unsupported cache_dio schema; missing required columns: "
-                    + ", ".join(missing_columns)
+                    + ", ".join(missing_columns),
+                    code=(
+                        ErrorCode.UNSUPPORTED_SCHEMA_COLUMNS
+                        if available_columns
+                        else ErrorCode.UNSUPPORTED_SCHEMA_TABLE
+                    ),
                 )
             _validate_cache_table_limits(connection)
             with closing(
@@ -961,6 +1039,7 @@ def _analyze_extraction(
                         raise _cache_limit_error(
                             "combined JSON node count",
                             MAXIMUM_TOTAL_CACHE_JSON_NODES,
+                            code=ErrorCode.UNSUPPORTED_SCHEMA_COMPLEXITY,
                         )
                     if json_valid:
                         payload_records.append((source_id, payload))
@@ -1041,6 +1120,7 @@ def _analyze_extraction(
             raise _cache_limit_error(
                 "legacy URL-cache archive node count",
                 MAXIMUM_CACHE_JSON_NODES,
+                code=ErrorCode.UNSUPPORTED_SCHEMA_COMPLEXITY,
             ) from exc
         if archive is None:
             continue
@@ -1058,6 +1138,7 @@ def _analyze_extraction(
             raise _cache_limit_error(
                 "combined JSON node count",
                 MAXIMUM_TOTAL_CACHE_JSON_NODES,
+                code=ErrorCode.UNSUPPORTED_SCHEMA_COMPLEXITY,
             )
         total_cache_payload_bytes += len(archive.payload_bytes)
         if total_cache_payload_bytes > MAXIMUM_TOTAL_CACHE_PAYLOAD_BYTES:
@@ -1104,14 +1185,18 @@ def _analyze_extraction(
         )
         legacy_archives.append(archive)
 
-    payload_records.extend(normalize_legacy_archives(legacy_archives))
+    owner_id, account_status = resolve_account(
+        legacy_archives, [payload for _source_id, payload in payload_records]
+    )
+    payload_records.extend(normalize_legacy_archives(legacy_archives, owner_id))
     recognized_payloads = sum(_is_supported_payload(payload) for _, payload in payload_records)
     if cache_index and not recognized_payloads:
         raise UnsupportedSchemaError(
             "The cache contains data, but no supported TV Time payloads were recognized. "
-            "Keep the extraction and check for an app-schema update."
+            "Keep the extraction and check for an app-schema update.",
+            code=_unrecognized_cache_code(cache_index, has_url_cache=bool(legacy_archives)),
         )
-    parser_status = "empty" if not cache_index else "recognized"
+    parser_status = account_status or ("recognized" if cache_index else "empty")
     _preflight_derived_rows(
         payload_records,
         cancellation_check=cancellation_check,

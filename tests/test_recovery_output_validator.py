@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import csv
 import hashlib
+import html
 import json
 import os
 import re
@@ -41,6 +42,7 @@ from script.validate_recovery_output import (
     validate_recovery_output,
 )
 from tests.helpers import (
+    MOVIE_UUID,
     create_synthetic_extraction,
     refresh_synthetic_source_snapshot,
     secure_synthetic_tree,
@@ -57,7 +59,11 @@ from tvtime_extractor.safety import (
     write_json_private_atomic,
 )
 from tvtime_extractor.suite_tv import LIBERATOR_FILENAMES
-from tvtime_extractor.visual_report import HTML_REPORT_FILENAME, PDF_REPORT_FILENAME
+from tvtime_extractor.visual_report import (
+    ACCOUNT_NOTICES,
+    HTML_REPORT_FILENAME,
+    PDF_REPORT_FILENAME,
+)
 
 
 def _tree_snapshot(root: Path) -> tuple[tuple[object, ...], ...]:
@@ -105,6 +111,87 @@ class RecoveryOutputValidatorTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls._fixture_temporary.cleanup()
+
+    def _recover_with_pages(
+        self, output: Path, pages: dict[str, object], *, empty_database: bool = False
+    ) -> tuple[Path, dict[str, object]]:
+        extraction = create_synthetic_extraction(output)
+        documents = extraction / "raw" / PRIMARY_DOMAIN / "Documents"
+        if empty_database:
+            with closing(sqlite3.connect(documents / "DioCache.db")) as connection:
+                connection.execute("DELETE FROM cache_dio")
+                connection.commit()
+        for index, (path, payload) in enumerate(pages.items()):
+            write_legacy_archive(
+                documents / f"synthetic-page-{index}",
+                url=f"https://api.example.invalid{path}",
+                payload=payload,
+            )
+        refresh_synthetic_source_snapshot(extraction)
+        summary = analyze_extraction(extraction_directory=extraction)
+        build_report(extraction_directory=extraction)
+        validate_recovery_output(output)
+        return extraction / "analysis", summary
+
+    def test_a_friends_page_never_becomes_the_owners_history(self) -> None:
+        def profile(account: int, name: str) -> dict[str, object]:
+            episode = {"id": 1, "number": 1, "air_date": "2020-01-01T00:00:00Z", "seen": True}
+            season = {"number": 1, "episodes": [episode]}
+            return {"data": {"shows": [{"id": account, "name": name, "seasons": [season]}]}}
+
+        friend = {"/v2/user/900000032/profile": profile(900000032, "Friend Show")}
+        unknown = {"/v2/user/900000031/profile": profile(900000031, "Unproven Show")}
+        tracked = {
+            "uuid": MOVIE_UUID,
+            "entity_type": "movie",
+            "type": "watch",
+            "watched_at": "2025-01-02T03:04:05Z",
+        }
+        own = {
+            "/prod/v1/tracking/watches/user/900000031": {
+                "data": {"type": "watch", "objects": [tracked]}
+            },
+            **{"/v2/user/900000031/profile": profile(900000031, "Own Show")},
+        }
+        skipped = ACCOUNT_NOTICES["account_pages_skipped"]
+        unconfirmed = ACCOUNT_NOTICES["account_pages_unconfirmed"]
+        for label, pages, empty_database, status, shown, hidden in (
+            ("friend only", friend, False, "account_pages_skipped", None, "Friend Show"),
+            ("nobody proven", {**friend, **unknown}, False, "account_pages_skipped", None, "Show"),
+            ("owner proven", {**friend, **own}, False, "recognized", "Own Show", "Friend Show"),
+            ("last chance", unknown, True, "account_pages_unconfirmed", "Unproven Show", None),
+        ):
+            with self.subTest(label), tempfile.TemporaryDirectory() as temporary:
+                output = secure_directory(Path(temporary).resolve() / "complete-output")
+                analysis, summary = self._recover_with_pages(
+                    output, pages, empty_database=empty_database
+                )
+                self.assertEqual(summary["parser_status"], status)
+                for report in ("TVTime-Recovered-Data.md", HTML_REPORT_FILENAME):
+                    text = html.unescape((analysis / report).read_text(encoding="utf-8"))
+                    for notice in (skipped, unconfirmed):
+                        present = notice is ACCOUNT_NOTICES.get(status)
+                        self.assertEqual(notice.label in text, present)
+                        self.assertEqual(notice.value in text, present)
+                    if shown is not None:
+                        self.assertIn(shown, text)
+                    if hidden == "Friend Show":
+                        self.assertNotIn(hidden, text)
+                    if hidden == "Show":
+                        self.assertNotIn("Friend Show", text)
+                        self.assertNotIn("Unproven Show", text)
+                if status == "account_pages_skipped":
+                    untouched = self.fixture / "TVTime-Extraction" / "analysis"
+                    for table in (
+                        "series_library.csv",
+                        "watched_movies.csv",
+                        "favorite_shows.csv",
+                        "episode_cache_unique.csv",
+                        "watch_events_named.csv",
+                    ):
+                        self.assertEqual(
+                            (analysis / table).read_bytes(), (untouched / table).read_bytes()
+                        )
 
     def _copy_fixture(self) -> Path:
         temporary = tempfile.TemporaryDirectory()

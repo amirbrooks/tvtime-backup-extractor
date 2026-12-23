@@ -136,11 +136,13 @@ Also:
 - search documentation, tests, bundles, archives, and generated metadata for private paths or
   artifacts before committing.
 
-CI runs full invented-fixture recovery on macOS and Linux for Python 3.10 through 3.13. Windows CI
+CI runs full synthetic-fixture recovery on macOS and Linux for Python 3.10 through 3.13. Windows CI
 checks installation plus the supported existing-extraction analysis/report and fail-closed Windows
-handle contracts; it does not claim Windows fresh recovery support. Native macOS format,
-debug/release test, and optimized-build jobs use exact CPython 3.13.12 and run separately. Local
-gates remain required; CI is an additional check.
+handle contracts. A separate Windows job recovers synthetic official-export, Android, and encrypted
+iPhone backup sources through the app's own code, with the default Windows path limit. The Windows
+package job also walks through the installed app's screens with synthetic backups and captures
+screenshots of each. Native macOS format, debug/release test, and optimized-build jobs use exact
+CPython 3.13.12 and run separately. Local gates remain required; CI is an additional check.
 
 ## Change design
 

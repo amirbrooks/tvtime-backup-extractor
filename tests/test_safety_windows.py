@@ -122,8 +122,8 @@ class WindowsDirectoryHandleContractTests(unittest.TestCase):
 
         with (
             mock.patch(
-                "tvtime_extractor.safety._windows_native.directory_entries",
-                side_effect=lambda handle: entries_by_handle[handle],
+                "tvtime_extractor.safety._windows_native.directory_entries_named",
+                side_effect=lambda handle, _name: entries_by_handle[handle],
             ),
             mock.patch(
                 "tvtime_extractor.safety._windows_native.open_relative_directory",
@@ -164,7 +164,7 @@ class WindowsDirectoryHandleContractTests(unittest.TestCase):
         )
 
         with mock.patch(
-            "tvtime_extractor.safety._windows_native.directory_entries",
+            "tvtime_extractor.safety._windows_native.directory_entries_named",
             return_value=(entry,),
         ):
             found = _windows_enumerated_child(91, "RUNNER~1")
@@ -190,8 +190,8 @@ class WindowsDirectoryHandleContractTests(unittest.TestCase):
 
         with (
             mock.patch(
-                "tvtime_extractor.safety._windows_native.directory_entries",
-                side_effect=lambda handle: entries_by_handle[handle],
+                "tvtime_extractor.safety._windows_native.directory_entries_named",
+                side_effect=lambda handle, _name: entries_by_handle[handle],
             ),
             mock.patch(
                 "tvtime_extractor.safety._windows_native.open_relative_directory",
@@ -295,7 +295,7 @@ class WindowsDirectoryHandleContractTests(unittest.TestCase):
 
         with (
             mock.patch(
-                "tvtime_extractor.safety._windows_native.directory_entries",
+                "tvtime_extractor.safety._windows_native.directory_entries_named",
                 return_value=(cloud_entry,),
             ),
             self.assertRaisesRegex(UnsafePathError, "not fully present on local storage"),

@@ -5,10 +5,15 @@ import plistlib
 import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
 
-from .errors import UnsupportedSchemaError
+from .errors import ErrorCode, UnsupportedSchemaError
+
+ACCOUNT_PAGES_SKIPPED = "account_pages_skipped"
+ACCOUNT_PAGES_UNCONFIRMED = "account_pages_unconfirmed"
+TRACKING_PATHS = ("/tracking/cgw/follows/user/", "/tracking/watches/user/")
 
 
 @dataclass(frozen=True)
@@ -99,29 +104,125 @@ def _user_id_from_path(path: str) -> str | None:
     return match.group(1) if match is not None else None
 
 
-def _owner_user_id(archives: Sequence[LegacyCacheArchive]) -> str | None:
+def _personal_account_id(path: str) -> str | None:
+    profile_match = re.fullmatch(r"/v2/user/(\d+)(?:/profile)?", path)
+    if profile_match is not None:
+        return profile_match.group(1)
+    if (
+        any(marker in path for marker in TRACKING_PATHS)
+        or "/lists/cgw/user/" in path
+        or path.endswith("/allfollowing")
+    ):
+        return _user_id_from_path(path)
+    return None
+
+
+def _account_user_ids(archives: Sequence[LegacyCacheArchive]) -> set[str]:
     candidates: set[str] = set()
     for archive in archives:
-        path = urlsplit(archive.url).path
-        if not any(
-            marker in path
-            for marker in (
-                "/allfollowing",
-                "/tracking/cgw/follows/user/",
-                "/tracking/watches/user/",
-                "/lists/cgw/user/",
-                "/v2/user/",
-            )
-        ):
-            continue
-        candidate = _user_id_from_path(path)
+        candidate = _personal_account_id(urlsplit(archive.url).path)
         if candidate is not None:
             candidates.add(candidate)
-    if len(candidates) > 1:
-        raise UnsupportedSchemaError(
-            "Legacy URL-cache records referenced multiple accounts and were not combined."
+    return candidates
+
+
+def _holds_personal_history(payload: object) -> bool:
+    data = _payload_data(payload)
+    if isinstance(data, dict):
+        return data.get("type") in {"watch", "list"} and bool(
+            isinstance(data.get("objects"), list) and data["objects"]
         )
-    return next(iter(candidates), None)
+    return isinstance(data, list) and any(
+        isinstance(item, dict)
+        and (item.get("seen") or item.get("seen_date") or item.get("is_watched"))
+        for item in data
+    )
+
+
+def _normalized_personal_time(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    raw = value.strip()
+    if "T" not in raw:
+        return None
+    normalized = f"{raw[:-1]}+00:00" if raw.endswith(("Z", "z")) else raw
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError:
+        return None
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc)
+    else:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    # Midnight marks a date without a time, and sentinel dates <= 1970 do not prove ownership.
+    if parsed.year <= 1970 or (parsed.hour == 0 and parsed.minute == 0 and parsed.second == 0):
+        return None
+    return parsed.replace(microsecond=0).isoformat()
+
+
+def _personal_times(payload: object) -> set[tuple[str, str]]:
+    """Return each tracked title with the exact time that one person watched or followed it."""
+
+    data = _payload_data(payload)
+    objects = data.get("objects") if isinstance(data, dict) else None
+    records: set[tuple[str, str]] = set()
+    for item in objects if isinstance(objects, list) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("uuid"), str):
+            continue
+        uuid_value = item["uuid"].strip().casefold()
+        if not uuid_value:
+            continue
+        times = [item.get("watched_at")]
+        sorting = item.get("sorting")
+        times.extend(
+            entry.get("value")
+            for entry in (sorting if isinstance(sorting, list) else [])
+            if isinstance(entry, dict)
+            and entry.get("id") in {"follow_date", "watch_date", "watched_date"}
+        )
+        for value in times:
+            normalized = _normalized_personal_time(value)
+            if normalized is not None:
+                records.add((uuid_value, normalized))
+    return records
+
+
+def resolve_account(
+    archives: Sequence[LegacyCacheArchive],
+    database_payloads: Sequence[object],
+) -> tuple[str | None, str | None]:
+    """Return the account whose personal pages can be used, and what the report must say.
+
+    A page saved from another profile looks like the owner's own page. Only a tracking page that
+    shares an exact personal time with the main database proves an account. Other pages are not
+    proof, because a friend's profile can carry the viewer's own watch state.
+    """
+
+    accounts = _account_user_ids(archives)
+    if not accounts:
+        return None, None
+    own_times = {record for payload in database_payloads for record in _personal_times(payload)}
+    proven: set[str] = set()
+    for archive in archives:
+        path = urlsplit(archive.url).path
+        account = _user_id_from_path(path)
+        if (
+            account is not None
+            and any(marker in path for marker in TRACKING_PATHS)
+            and not own_times.isdisjoint(_personal_times(archive.payload))
+        ):
+            proven.add(account)
+    if len(proven) == 1:
+        return next(iter(proven)), None
+    if any(_holds_personal_history(payload) for payload in database_payloads):
+        return None, ACCOUNT_PAGES_SKIPPED
+    if len(accounts) == 1:
+        # Nothing else holds a history, so these pages are the only chance of recovering one.
+        return next(iter(accounts)), ACCOUNT_PAGES_UNCONFIRMED
+    raise UnsupportedSchemaError(
+        "Legacy URL-cache records referenced multiple accounts and were not combined.",
+        code=ErrorCode.UNSUPPORTED_SCHEMA_ACCOUNTS,
+    )
 
 
 def _episodes_from_show(
@@ -232,11 +333,14 @@ def _series_object(show: dict[str, Any]) -> dict[str, Any]:
 
 def normalize_legacy_archives(
     archives: Sequence[LegacyCacheArchive],
+    owner_id: str | None,
 ) -> list[tuple[str, object]]:
-    """Convert supported legacy endpoint shapes to the analyzer's in-memory shapes."""
+    """Convert supported legacy endpoint shapes to the analyzer's in-memory shapes.
+
+    Personal pages are used only for ``owner_id``, which comes from ``resolve_account``.
+    """
 
     ordered = sorted(archives, key=lambda item: (item.observed_mtime_ns, item.source_id))
-    owner_id = _owner_user_id(ordered)
     normalized: list[tuple[str, object]] = []
     show_candidates: dict[int, list[tuple[str, dict[str, Any]]]] = {}
     episodes: list[tuple[str, dict[str, Any]]] = []
@@ -248,13 +352,7 @@ def normalize_legacy_archives(
         if (
             owner_id is not None
             and path_user_id == owner_id
-            and any(
-                marker in path
-                for marker in (
-                    "/tracking/cgw/follows/user/",
-                    "/tracking/watches/user/",
-                )
-            )
+            and any(marker in path for marker in TRACKING_PATHS)
             and isinstance(data, dict)
             and isinstance(data.get("objects"), list)
         ):

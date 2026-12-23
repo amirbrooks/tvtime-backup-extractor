@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
+import functools
 import os
 import platform
 import re
@@ -124,6 +125,10 @@ class _FILE_ID_BOTH_DIR_INFO_HEADER(ctypes.Structure):
         ("short_name", ctypes.c_uint16 * 12),
         ("file_id", ctypes.c_int64),
     ]
+
+
+class _FILE_CASE_SENSITIVE_INFO(ctypes.Structure):
+    _fields_ = [("Flags", wintypes.ULONG)]
 
 
 class _UNICODE_STRING(ctypes.Structure):
@@ -253,14 +258,21 @@ FILE_OPEN_NO_RECALL = 0x00400000
 FILE_ID_BOTH_DIRECTORY_INFO = 10
 FILE_ID_BOTH_DIRECTORY_RESTART_INFO = 11
 ERROR_NO_MORE_FILES = 18
+FILE_CASE_SENSITIVE_INFO_CLASS = 23
+FILE_CS_FLAG_CASE_SENSITIVE_DIR = 0x00000001
+FILE_ID_BOTH_DIRECTORY_INFORMATION = 37
 FILE_BEGIN = 0
 FILE_DISPOSITION_INFO_CLASS = 4
 WINDOWS_DIRECTORY_ENUMERATION_BUFFER_BYTES = 64 * 1024
+# One entry has a 104-byte header and a name of at most 255 UTF-16 units.
+WINDOWS_DIRECTORY_LOOKUP_BUFFER_BYTES = 4 * 1024
 MAXIMUM_DIRECTORY_ENTRIES = 250_000
 
 OBJ_CASE_INSENSITIVE = 0x00000040
 STATUS_OBJECT_NAME_COLLISION = 0xC0000035
 STATUS_OBJECT_NAME_EXISTS = 0x40000000
+STATUS_NO_MORE_FILES = 0x80000006
+STATUS_NO_SUCH_FILE = 0xC000000F
 FILE_OPENED = 0x00000001
 FILE_CREATED = 0x00000002
 
@@ -279,6 +291,9 @@ ACCESS_ALLOWED_ACE_TYPE = 0x00
 INHERITED_ACE = 0x10
 FILE_ALL_ACCESS = 0x001F01FF
 SYSTEM_SID = "S-1-5-18"
+
+PROCESS_BLOCK_FLAGS_OFFSET = 3
+PROCESS_BLOCK_LONG_PATH_AWARE = 0x80
 
 _SAFE_COMPONENT = re.compile(r"^[^\\/:*?\"<>|\x00]+$")
 
@@ -309,8 +324,43 @@ def require_supported_runtime() -> None:
         raise WindowsUnsupportedError("Encrypted iOS recovery requires Windows 11 or later.")
 
 
+def enable_long_paths() -> bool:
+    """Let this process use paths past 260 characters, whatever the computer's setting is.
+
+    Windows limits ordinary paths unless an administrator turns long paths on, and recovered files
+    sit deeper than that inside the app's own folder. Windows keeps the choice as one undocumented
+    bit in the process environment block. The Go runtime sets the same bit for every program it
+    builds. It changes path length only, so every access and link check still applies.
+    """
+
+    _require_windows()
+    ntdll = _dll("ntdll")
+    try:
+        long_paths_enabled = ntdll.RtlAreLongPathsEnabled
+        current_block = ntdll.RtlGetCurrentPeb
+    except AttributeError:
+        # Windows before version 1607 has no long-path support to turn on.
+        return False
+    long_paths_enabled.argtypes = []
+    long_paths_enabled.restype = ctypes.c_ubyte
+    current_block.argtypes = []
+    current_block.restype = ctypes.c_void_p
+    if not long_paths_enabled():
+        address = current_block()
+        if not address:
+            return False
+        flags = ctypes.c_ubyte.from_address(address + PROCESS_BLOCK_FLAGS_OFFSET)
+        flags.value |= PROCESS_BLOCK_LONG_PATH_AWARE
+    return bool(long_paths_enabled())
+
+
 def validate_component(name: str) -> str:
-    if not isinstance(name, str) or name in {"", ".", ".."} or not _SAFE_COMPONENT.fullmatch(name):
+    if (
+        not isinstance(name, str)
+        or name in {"", ".", ".."}
+        or not _SAFE_COMPONENT.fullmatch(name)
+        or len(name.encode("utf-16-le")) > 510
+    ):
         raise WindowsNativeError("A Windows capability path component was invalid.")
     return name
 
@@ -324,9 +374,16 @@ def validate_relative_parts(parts: Sequence[str]) -> tuple[str, ...]:
 def _dll(name: str) -> ctypes.WinDLL:
     _require_windows()
     try:
-        return ctypes.WinDLL(name, use_last_error=True)
+        return _loaded_dll(name)
     except OSError as exc:
         raise WindowsUnsupportedError("A required Windows system library was unavailable.") from exc
+
+
+@functools.cache
+def _loaded_dll(name: str) -> ctypes.WinDLL:
+    """Load each system library once; every caller declares the same signature per function."""
+
+    return ctypes.WinDLL(name, use_last_error=True)
 
 
 def _handle_value(value: object) -> int:
@@ -542,6 +599,138 @@ def directory_entries(handle: int) -> tuple[WindowsDirectoryEntryInformation, ..
     """Materialize one bounded enumeration for narrow identity lookups and tests."""
 
     return tuple(iter_directory_entries(handle))
+
+
+def directory_entries_named(
+    handle: int,
+    name: str,
+) -> tuple[WindowsDirectoryEntryInformation, ...]:
+    """Return every entry that could answer to ``name`` without listing the whole directory.
+
+    The result is the same enumeration metadata that ``directory_entries`` returns, and the target
+    itself is never opened. Callers still compare names and reject more than one match. When
+    Windows cannot promise that a filtered lookup sees every conflicting name, this returns the
+    full listing.
+    """
+
+    validate_component(name)
+    directory = handle_information(handle)
+    if not directory.is_directory or directory.is_reparse_point or directory.is_cloud_hydrated:
+        raise WindowsNativeError("A Windows capability path was not a safe directory.")
+    if not _directory_ignores_name_case(handle):
+        return directory_entries(handle)
+    # Windows remembers a name filter on the open directory, and a later full listing through the
+    # same handle would silently leave files out. Only this short-lived handle ever has a filter.
+    try:
+        lookup = _reopen_directory_for_lookup(handle)
+    except WindowsNativeError:
+        return directory_entries(handle)
+    try:
+        if handle_information(lookup).identity != directory.identity:
+            raise WindowsNativeError("A Windows directory changed while it was enumerated.")
+        return _filtered_directory_entries(lookup, name, volume_serial_number=directory.identity[0])
+    finally:
+        close_handle(lookup)
+
+
+def _directory_ignores_name_case(handle: int) -> bool:
+    """Return whether Windows confirms that names differing only by case cannot coexist here."""
+
+    kernel32 = _dll("kernel32")
+    function = kernel32.GetFileInformationByHandleEx
+    function.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+    function.restype = wintypes.BOOL
+    information = _FILE_CASE_SENSITIVE_INFO()
+    if not function(
+        wintypes.HANDLE(handle),
+        FILE_CASE_SENSITIVE_INFO_CLASS,
+        ctypes.byref(information),
+        ctypes.sizeof(information),
+    ):
+        return False
+    return not int(information.Flags) & FILE_CS_FLAG_CASE_SENSITIVE_DIR
+
+
+def _reopen_directory_for_lookup(handle: int) -> int:
+    """Open the directory behind ``handle`` again, by handle rather than by path."""
+
+    # An empty name relative to a directory handle means that same directory.
+    lookup, _ = _nt_open_relative_name(
+        handle,
+        "",
+        desired_access=FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+        share_access=FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        disposition=FILE_OPEN,
+        options=FILE_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT | FILE_OPEN_REPARSE_POINT,
+        file_attributes=0,
+        security_descriptor=None,
+    )
+    return lookup
+
+
+def _filtered_directory_entries(
+    lookup_handle: int,
+    name: str,
+    *,
+    volume_serial_number: int,
+) -> tuple[WindowsDirectoryEntryInformation, ...]:
+    ntdll = _dll("ntdll")
+    query = ntdll.NtQueryDirectoryFile
+    query.argtypes = [
+        wintypes.HANDLE,
+        wintypes.HANDLE,
+        wintypes.LPVOID,
+        wintypes.LPVOID,
+        ctypes.POINTER(_IO_STATUS_BLOCK),
+        wintypes.LPVOID,
+        wintypes.ULONG,
+        ctypes.c_int,
+        wintypes.BOOLEAN,
+        ctypes.POINTER(_UNICODE_STRING),
+        wintypes.BOOLEAN,
+    ]
+    query.restype = wintypes.LONG
+    name_buffer = ctypes.create_unicode_buffer(name)
+    byte_length = len(name.encode("utf-16-le"))
+    filter_name = _UNICODE_STRING(
+        Length=byte_length,
+        MaximumLength=byte_length + 2,
+        Buffer=ctypes.cast(name_buffer, wintypes.LPWSTR),
+    )
+    entries: list[WindowsDirectoryEntryInformation] = []
+    first = True
+    while True:
+        buffer = ctypes.create_string_buffer(WINDOWS_DIRECTORY_LOOKUP_BUFFER_BYTES)
+        io_status = _IO_STATUS_BLOCK()
+        status = int(
+            query(
+                wintypes.HANDLE(lookup_handle),
+                None,
+                None,
+                None,
+                ctypes.byref(io_status),
+                buffer,
+                len(buffer),
+                FILE_ID_BOTH_DIRECTORY_INFORMATION,
+                False,
+                ctypes.byref(filter_name),
+                first,
+            )
+        )
+        if status & 0xFFFFFFFF in {STATUS_NO_MORE_FILES, STATUS_NO_SUCH_FILE}:
+            return tuple(entries)
+        if status != 0:
+            raise _ntstatus_error(status, "A Windows directory could not be enumerated safely.")
+        for entry in _directory_entries_from_buffer(
+            buffer.raw, volume_serial_number=volume_serial_number
+        ):
+            validate_component(entry.name)
+            if entry.short_name is not None:
+                validate_component(entry.short_name)
+            entries.append(entry)
+        if len(entries) > MAXIMUM_DIRECTORY_ENTRIES:
+            raise WindowsNativeError("A Windows directory exceeded the safe entry limit.")
+        first = False
 
 
 def volume_capabilities(handle: int) -> WindowsVolumeCapabilities:
@@ -1002,7 +1191,29 @@ def _nt_create_relative(
     file_attributes: int,
     security_descriptor: wintypes.LPVOID | None,
 ) -> tuple[int, int]:
-    validate_component(name)
+    return _nt_open_relative_name(
+        parent_handle,
+        validate_component(name),
+        desired_access=desired_access,
+        share_access=share_access,
+        disposition=disposition,
+        options=options,
+        file_attributes=file_attributes,
+        security_descriptor=security_descriptor,
+    )
+
+
+def _nt_open_relative_name(
+    parent_handle: int,
+    name: str,
+    *,
+    desired_access: int,
+    share_access: int,
+    disposition: int,
+    options: int,
+    file_attributes: int,
+    security_descriptor: wintypes.LPVOID | None,
+) -> tuple[int, int]:
     if not isinstance(parent_handle, int) or isinstance(parent_handle, bool) or parent_handle <= 0:
         raise WindowsNativeError("A trusted Windows parent handle was unavailable.")
     name_buffer = ctypes.create_unicode_buffer(name)
