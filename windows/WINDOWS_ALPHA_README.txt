@@ -8,7 +8,8 @@ Requirements
 
 - Windows 10 version 1809 or later for supported Android sources and official exports.
 - Windows 11 x64 for encrypted iPhone or iPad backup recovery.
-- BitLocker or Windows device encryption on the app storage volume.
+- BitLocker or Windows device encryption is recommended. Without it, someone with access to the drive
+  could read your report, so the app asks you to confirm before it continues.
 - A source stored in a private local NTFS folder, outside cloud-sync and shared folders.
 
 Moving from an earlier alpha

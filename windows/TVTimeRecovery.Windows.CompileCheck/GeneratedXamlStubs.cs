@@ -19,6 +19,7 @@ public sealed partial class MainWindow
     private readonly Button CancelButton = new();
     private readonly PasswordBox BackupPassword = new();
     private readonly CheckBox SensitiveConfirmation = new();
+    private readonly CheckBox UnprotectedDriveConfirmation = new();
     private readonly InfoBar StatusBar = new();
     private readonly StackPanel ResultActions = new();
 

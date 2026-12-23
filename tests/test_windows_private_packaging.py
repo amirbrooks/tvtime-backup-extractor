@@ -412,9 +412,27 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
         main_window = self.read("windows/TVTimeRecovery.Windows/MainWindow.xaml.cs")
         recover = main_window.split("private async void Recover_Click", 1)[1]
         self.assertLess(
-            recover.index("ShowDriveProblem()"),
+            recover.index("ShowDriveWarning()"),
             recover.index("BackupPassword.Password = string.Empty;"),
         )
+
+    def test_unprotected_drive_needs_explicit_acceptance(self) -> None:
+        protection = self.read("windows/TVTimeRecovery.Windows/DriveProtection.cs")
+        self.assertIn("state == DriveProtectionState.On || acceptedUnprotected;", protection)
+        coordinator = self.read("windows/TVTimeRecovery.Windows/RecoveryCoordinator.cs")
+        store = coordinator.split("public static string RequirePrivateParent", 1)[1]
+        self.assertLess(
+            store.index("DriveProtection.AllowsRecovery(protection, acceptedUnprotectedDrive)"),
+            store.index("Directory.CreateDirectory(parent);"),
+        )
+        xaml = self.read("windows/TVTimeRecovery.Windows/MainWindow.xaml")
+        checkbox = xaml.split('x:Name="UnprotectedDriveConfirmation"', 1)[1].split(">", 1)[0]
+        self.assertIn('Visibility="Collapsed"', checkbox)
+        self.assertNotIn("IsChecked", checkbox)
+        main_window = self.read("windows/TVTimeRecovery.Windows/MainWindow.xaml.cs")
+        self.assertNotIn("UnprotectedDriveConfirmation.IsChecked = true", main_window)
+        self.assertNotIn("LocalSettings", main_window)
+        self.assertNotIn("RecoverButton.IsEnabled = true", main_window)
 
     def test_direct_win32_opens_accept_long_paths(self) -> None:
         for relative in ("NativeHelperProcess.cs", "PinnedRecoveryFile.cs"):

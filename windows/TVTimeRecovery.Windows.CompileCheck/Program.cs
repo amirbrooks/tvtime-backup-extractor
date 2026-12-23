@@ -201,9 +201,16 @@ internal static class CompileCheckProgram
 
     private static void RequireDriveProtectionRules()
     {
-        Require(DriveProtection.Problem(DriveProtection.FromPropertyValue(1)) is null);
+        var protectedDrive = DriveProtection.FromPropertyValue(1);
+        Require(DriveProtection.Warning(protectedDrive) is null);
+        Require(DriveProtection.AllowsRecovery(protectedDrive, acceptedUnprotected: false));
         foreach (var value in new[] { -1, 0, 2, 3, 4, 5, 6, 7, 8 })
-            Require(DriveProtection.Problem(DriveProtection.FromPropertyValue(value)) is not null);
+        {
+            var state = DriveProtection.FromPropertyValue(value);
+            Require(DriveProtection.Warning(state) is { Length: > 0 });
+            Require(!DriveProtection.AllowsRecovery(state, acceptedUnprotected: false));
+            Require(DriveProtection.AllowsRecovery(state, acceptedUnprotected: true));
+        }
         // Hosted runners rarely have BitLocker. This proves the lookup itself runs without
         // administrator rights and without throwing.
         var systemDrive = Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\";

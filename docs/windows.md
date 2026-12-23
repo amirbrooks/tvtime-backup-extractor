@@ -18,16 +18,18 @@ traverses each source file relative to that held Win32 handle while rejecting re
 first helper returns an in-memory receipt for the source identity and critical metadata. A separate
 password-gated helper must match that receipt before it creates output.
 
-Recovery is refused unless Windows reports active BitLocker or device-encryption protection for the
-app container volume. The app reads the state that File Explorer shows, so it needs no administrator
-rights. It refuses while encryption is off, paused, still running, or unknown. Output stays under
-the packaged app's local container. Completion is accepted only after the app reopens the marker and
-every bound artifact, rejects reparse traversal, and checks exact byte sizes and SHA-256 values. The
-reviewed implementation contains no network or telemetry code, and the package declares no
-`internetClient` capability. Because the packaged WinUI desktop process uses `runFullTrust` to
-launch the frozen local helper, absence of a manifest internet capability is not an operating-system
-network sandbox; the no-network contract must remain source- and package-audited. No
-broad-filesystem, device, or privacy-sensitive capability is declared.
+BitLocker or Windows device encryption is recommended for the app container volume, because
+recovered reports are readable files. The app reads the state that File Explorer shows, so it needs
+no administrator rights. While encryption is off, paused, still running, or unknown, the app shows a
+warning and blocks recovery until the person confirms that someone with access to the drive could
+read the report. That confirmation is never saved and starts unticked each time the app opens.
+Output stays under the packaged app's local container. Completion is accepted only after the app
+reopens the marker and every bound artifact, rejects reparse traversal, and checks exact byte sizes
+and SHA-256 values. The reviewed implementation contains no network or telemetry code, and the
+package declares no `internetClient` capability. Because the packaged WinUI desktop process uses
+`runFullTrust` to launch the frozen local helper, absence of a manifest internet capability is not
+an operating-system network sandbox; the no-network contract must remain source- and
+package-audited. No broad-filesystem, device, or privacy-sensitive capability is declared.
 
 The recovery implementation contains no AI, machine-learning, or WebView integration. The release
 gate also inspects final MSIX membership and rejects payload names associated with those features;

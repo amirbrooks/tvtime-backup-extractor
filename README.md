@@ -34,7 +34,7 @@ access, and comply with applicable law and service terms.
 | --- | --- | --- |
 | Native macOS app | Most Mac users | macOS 14 or later and the v0.2.0 DMG matching the Mac's architecture |
 | Python CLI recovery | macOS, Linux, automation, and development | An explicitly selected Python 3.10 through 3.13 plus the pinned dependencies |
-| Windows alpha app | Encrypted iOS, local Android, and export recovery testing | Windows x64, BitLocker or device encryption, and the signed alpha tester bundle |
+| Windows alpha app | Encrypted iOS, local Android, and export recovery testing | Windows x64 and the signed alpha tester bundle; BitLocker or device encryption recommended |
 | Android/export recovery | Mac, Windows, or CLI users with an already-preserved source | Supported legacy backup, allowlisted snapshot, or official ZIP/CSV export |
 
 The published native app is the normal Mac installation:

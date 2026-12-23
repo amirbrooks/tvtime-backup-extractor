@@ -17,6 +17,8 @@ official-export recovery remain experimental.
 - Fixed the Windows drive-encryption check, which used a tool that needs administrator rights and so
   refused protected PCs. The app now reads the state that File Explorer shows, and says so before
   anyone picks a backup.
+- Changed the Windows app to warn, instead of refusing, when drive encryption is off, paused, still
+  running, or unknown. Recovery then needs a separate confirmation each time the app is opened.
 - Fixed recovery and the Windows result check failing when a recovered file's path passed 260
   characters, which is the default limit on most PCs.
 - Gave every recovery failure on Windows its own plain message and a fixed reference code.

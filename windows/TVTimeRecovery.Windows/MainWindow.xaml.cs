@@ -17,23 +17,70 @@ public sealed partial class MainWindow : Window
     private ValidatedRecoveryOutput? _completedOutput;
     private bool _closePending;
     private bool _allowClose;
+    private DriveProtectionState? _driveProtection;
 
     public MainWindow()
     {
         InitializeComponent();
         SourceKind.SelectedIndex = 0;
         AppWindow.Closing += Window_Closing;
-        ShowDriveProblem();
+        Activated += Window_Activated;
+        // Say this before anyone picks a backup or types a password, not after.
+        RefreshDriveProtection();
+        ShowDriveWarning();
     }
 
-    // Say this before anyone picks a backup or types a password, not after.
-    private bool ShowDriveProblem()
+    private bool DriveAllowsRecovery =>
+        DriveProtection.AllowsRecovery(
+            _driveProtection ?? DriveProtectionState.Unknown,
+            UnprotectedDriveConfirmation.IsChecked == true);
+
+    // Acceptance lasts only while this window is open, and is dropped once the drive is protected.
+    private void RefreshDriveProtection()
     {
-        if (PrivateRecoveryStore.DriveProblem() is not { } problem) return false;
+        var protection = PrivateRecoveryStore.ReadDriveProtection();
+        _driveProtection = protection;
+        var isProtected = protection == DriveProtectionState.On;
+        if (isProtected) UnprotectedDriveConfirmation.IsChecked = false;
+        UnprotectedDriveConfirmation.Visibility =
+            isProtected ? Visibility.Collapsed : Visibility.Visible;
+        UpdateRecoverButton();
+    }
+
+    private bool ShowDriveWarning()
+    {
+        if (DriveAllowsRecovery) return false;
         StatusBar.Severity = InfoBarSeverity.Warning;
-        StatusBar.Title = "Turn on drive encryption first";
-        StatusBar.Message = $"{problem} Reference: destination_unencrypted";
+        StatusBar.Title = "Drive encryption isn't confirmed";
+        StatusBar.Message =
+            DriveProtection.Warning(_driveProtection ?? DriveProtectionState.Unknown) ?? string.Empty;
         return true;
+    }
+
+    private void UpdateRecoverButton()
+    {
+        RecoverButton.IsEnabled =
+            _backupPath is not null && _cancellation is null && DriveAllowsRecovery;
+    }
+
+    private void UnprotectedDriveConfirmation_Changed(object sender, RoutedEventArgs e)
+    {
+        UpdateRecoverButton();
+    }
+
+    // Someone may turn encryption on in Windows Settings and come back to this window.
+    private void Window_Activated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState == WindowActivationState.Deactivated ||
+            _cancellation is not null)
+            return;
+        var previous = _driveProtection;
+        RefreshDriveProtection();
+        if (_driveProtection == previous || ShowDriveWarning()) return;
+        if (_driveProtection != DriveProtectionState.On) return;
+        StatusBar.Severity = InfoBarSeverity.Informational;
+        StatusBar.Title = "Drive encryption is on";
+        StatusBar.Message = "Windows reports that this PC's drive is protected.";
     }
 
     private async void Window_Closing(AppWindow sender, AppWindowClosingEventArgs args)
@@ -81,8 +128,8 @@ public sealed partial class MainWindow : Window
         if (selectedItem is null) return;
         _backupPath = selectedItem.Path;
         SelectionStatus.Text = "Private local source selected";
-        RecoverButton.IsEnabled = true;
-        if (ShowDriveProblem()) return;
+        RefreshDriveProtection();
+        if (ShowDriveWarning()) return;
         StatusBar.Severity = InfoBarSeverity.Informational;
         StatusBar.Title = "Source selected";
         StatusBar.Message = "The app will validate the selected source before accepting any completed report.";
@@ -96,7 +143,7 @@ public sealed partial class MainWindow : Window
         ClearCompletedOutput();
         ResultActions.Visibility = Visibility.Collapsed;
         SelectionStatus.Text = "No source selected";
-        RecoverButton.IsEnabled = false;
+        UpdateRecoverButton();
         SelectBackupButton.Content = kind switch
         {
             "ios_encrypted_backup" => "Select encrypted iOS backup folder",
@@ -124,11 +171,15 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (_activeRecovery is not null || ShowDriveProblem()) return;
+        if (_activeRecovery is not null) return;
+        RefreshDriveProtection();
+        if (ShowDriveWarning()) return;
+        var acceptedUnprotectedDrive = UnprotectedDriveConfirmation.IsChecked == true;
         var sourceKind = _sourceKind;
         var password = BackupPassword.Password;
         BackupPassword.Password = string.Empty;
-        var activeRecovery = RunRecoveryAsync(sourceKind, backupPath, password);
+        var activeRecovery = RunRecoveryAsync(
+            sourceKind, backupPath, password, acceptedUnprotectedDrive);
         _activeRecovery = activeRecovery;
         try
         {
@@ -140,17 +191,23 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task RunRecoveryAsync(string sourceKind, string backupPath, string password)
+    private async Task RunRecoveryAsync(
+        string sourceKind,
+        string backupPath,
+        string password,
+        bool acceptedUnprotectedDrive)
     {
         RecoverButton.IsEnabled = false;
         SelectBackupButton.IsEnabled = false;
+        UnprotectedDriveConfirmation.IsEnabled = false;
         CancelButton.IsEnabled = true;
         ClearCompletedOutput();
         ResultActions.Visibility = Visibility.Collapsed;
         _cancellation = new CancellationTokenSource();
         try
         {
-            var outputParent = PrivateRecoveryStore.RequireEncryptedParent();
+            var outputParent = PrivateRecoveryStore.RequirePrivateParent(
+                acceptedUnprotectedDrive);
             var output = PrivateRecoveryStore.FreshOutput(outputParent);
             var recovery = new RecoveryCoordinator();
             _completedOutput = await recovery.RecoverAsync(
@@ -198,7 +255,9 @@ public sealed partial class MainWindow : Window
             _cancellation = null;
             CancelButton.IsEnabled = false;
             SelectBackupButton.IsEnabled = true;
-            RecoverButton.IsEnabled = _backupPath is not null;
+            UnprotectedDriveConfirmation.IsEnabled = true;
+            // The drive's state may have changed during the run, when activation checks are skipped.
+            RefreshDriveProtection();
         }
     }
 

@@ -9,7 +9,7 @@ could not run a recovery. It remains experimental. v0.2.0 is still the stable re
 - Android archive, preserved-snapshot, and official-export recovery can finish on Windows.
 - The Windows app can start a recovery. Earlier alphas stopped before any file was read.
 - The Windows app checks drive encryption without administrator rights, and tells you as it opens if
-  encryption is off.
+  encryption is off. You can turn it on, or confirm that you accept the risk and continue.
 - Each Windows failure now has a plain message and a reference code you can quote.
 - Mac and Python builds carry the new version number, with no new recovery features.
 
@@ -38,7 +38,8 @@ private key. Windows asks for explicit permission to trust the project-specific 
 
 Windows 10 version 1809 or later can test compatible local Android sources and official exports.
 Encrypted iPhone and iPad backup recovery requires Windows 11 x64. BitLocker or Windows device
-encryption must protect the app's private output volume.
+encryption is recommended. Without it, someone with access to the drive could read your report, so
+the app asks you to confirm before it continues.
 
 The hosted release gate builds, installs, launch-smokes, removes, and reverifies the exact package.
 That does not prove every physical device, backup schema, filesystem, or UI path. Please report

@@ -22,8 +22,9 @@ The planned artifact set contains:
 
 The Windows app supports official exports and compatible local Android sources on Windows 10
 version 1809 or later. Encrypted iPhone and iPad backup recovery requires Windows 11 x64. Every
-route requires private local NTFS storage and BitLocker or Windows device encryption for the app's
-private output volume.
+route requires private local NTFS storage. BitLocker or Windows device encryption is recommended for
+the app's private output volume. When Windows does not report it as on, the app warns and needs a
+separate confirmation before it recovers anything.
 
 The bundle uses a project-specific self-signed certificate. Installation displays that fact and
 requires explicit certificate trust. The bundle contains only the public certificate. The signing
@@ -57,6 +58,8 @@ or debug trace.
 6. Build, sign, notarize, staple, Gatekeeper-assess, and reverify both Mac DMGs.
 7. On one real PC with drive encryption on, install the candidate and recover an invented source
    from the app window. Hosted runners do not have drive encryption, so they cannot show this step.
+   On one PC with drive encryption off, check that recovery stays blocked until the person accepts
+   the warning, and then finishes.
 8. Build and verify the Python wheel and source archive from the same commit.
 9. Upload the complete set to a draft prerelease, download every asset into a fresh directory, and
    repeat the applicable checks before publication.

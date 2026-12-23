@@ -16,6 +16,7 @@
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
       <TextBlock Grid.Row="0" Text="Recover your TV Time history" Style="{StaticResource TitleTextBlockStyle}" />
@@ -35,16 +36,23 @@
       <CheckBox Grid.Row="6" x:Name="SensitiveConfirmation" Margin="0,18,0,12"
         Content="I understand the private output contains sensitive viewing history." />
 
-      <StackPanel Grid.Row="7" Orientation="Horizontal" Spacing="12">
+      <CheckBox Grid.Row="7" x:Name="UnprotectedDriveConfirmation" Margin="0,0,0,12" Visibility="Collapsed"
+        Checked="UnprotectedDriveConfirmation_Changed" Unchecked="UnprotectedDriveConfirmation_Changed"
+        AutomationProperties.Name="This PC's drive isn't confirmed as encrypted. I understand that someone with access to the drive could read my report.">
+        <TextBlock TextWrapping="Wrap"
+          Text="This PC's drive isn't confirmed as encrypted. I understand that someone with access to the drive could read my report." />
+      </CheckBox>
+
+      <StackPanel Grid.Row="8" Orientation="Horizontal" Spacing="12">
         <Button x:Name="RecoverButton" Content="Recover privately" Click="Recover_Click" IsEnabled="false" />
         <Button x:Name="CancelButton" Content="Cancel" Click="Cancel_Click" IsEnabled="false" />
       </StackPanel>
 
-      <InfoBar Grid.Row="8" x:Name="StatusBar" Margin="0,24,0,0" IsOpen="true"
+      <InfoBar Grid.Row="9" x:Name="StatusBar" Margin="0,24,0,0" IsOpen="true"
         Severity="Informational" Title="Ready"
         Message="Your phone and backup are not modified. Keep the private report out of synced folders." />
 
-      <StackPanel Grid.Row="9" x:Name="ResultActions" Margin="0,20,0,0" Spacing="10" Visibility="Collapsed">
+      <StackPanel Grid.Row="10" x:Name="ResultActions" Margin="0,20,0,0" Spacing="10" Visibility="Collapsed">
         <TextBlock TextWrapping="Wrap"
           Text="Opening a private report can add its filename to browser or viewer history and Windows Recent Items." />
         <StackPanel Orientation="Horizontal" Spacing="10">

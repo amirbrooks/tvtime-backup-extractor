@@ -42,8 +42,7 @@ internal static class DriveProtection
         }
     }
 
-    // Only "on" counts as protected. Every value that is not listed stays unknown, and unknown is
-    // refused.
+    // Only "on" counts as protected. Every value that is not listed stays unknown.
     internal static DriveProtectionState FromPropertyValue(int value) => value switch
     {
         1 => DriveProtectionState.On,
@@ -53,17 +52,21 @@ internal static class DriveProtection
         _ => DriveProtectionState.Unknown,
     };
 
-    internal static string? Problem(DriveProtectionState state) => state switch
+    // The one rule for every caller. Anything except "on" needs the person's explicit acceptance.
+    internal static bool AllowsRecovery(DriveProtectionState state, bool acceptedUnprotected) =>
+        state == DriveProtectionState.On || acceptedUnprotected;
+
+    internal static string? Warning(DriveProtectionState state) => state switch
     {
         DriveProtectionState.On => null,
         DriveProtectionState.Off =>
-            "This PC's drive isn't encrypted. Turn on device encryption or BitLocker in Windows Settings, then try again.",
+            "This PC's drive isn't encrypted, so someone with access to the drive could read your report. Turn on device encryption or BitLocker in Windows Settings, or tick the box above to continue without it.",
         DriveProtectionState.Encrypting =>
-            "Windows is still encrypting this PC's drive. Let it finish, then try again.",
+            "Windows is still encrypting this PC's drive, so someone with access to the drive could read your report. Let it finish, or tick the box above to continue now.",
         DriveProtectionState.Suspended =>
-            "Drive encryption is paused on this PC. Resume BitLocker protection, then try again.",
+            "Drive encryption is paused on this PC, so someone with access to the drive could read your report. Resume BitLocker protection, or tick the box above to continue without it.",
         _ =>
-            "Windows couldn't confirm that this PC's drive is encrypted. Check device encryption or BitLocker in Windows Settings, then try again.",
+            "Windows couldn't confirm that this PC's drive is encrypted. If it isn't, someone with access to the drive could read your report. Check device encryption or BitLocker in Windows Settings, or tick the box above to continue.",
     };
 
     [StructLayout(LayoutKind.Sequential, Pack = 4)]

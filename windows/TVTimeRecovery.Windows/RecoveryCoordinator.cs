@@ -90,27 +90,33 @@ internal sealed class ValidatedRecoveryOutput : IDisposable
 
 internal static class PrivateRecoveryStore
 {
-    public static string? DriveProblem()
+    public static DriveProtectionState ReadDriveProtection()
     {
-        var state = DriveProtectionState.Unknown;
         try
         {
             var drive = Path.GetPathRoot(ApplicationData.Current.LocalFolder.Path);
-            if (!string.IsNullOrWhiteSpace(drive)) state = DriveProtection.Read(drive);
+            return string.IsNullOrWhiteSpace(drive)
+                ? DriveProtectionState.Unknown
+                : DriveProtection.Read(drive);
         }
         catch (Exception)
         {
-            // The window asks this question as it opens, so a failed lookup must refuse recovery
-            // rather than close the app.
+            // The window asks this question as it opens, so a failed lookup must count as
+            // unprotected rather than close the app.
+            return DriveProtectionState.Unknown;
         }
-        return DriveProtection.Problem(state);
     }
 
-    public static string RequireEncryptedParent()
+    public static string RequirePrivateParent(bool acceptedUnprotectedDrive)
     {
         var root = ApplicationData.Current.LocalFolder.Path;
-        if (DriveProblem() is { } problem)
-            throw new RecoveryUserException(problem, RecoveryDiagnostic.DestinationUnencrypted);
+        var protection = ReadDriveProtection();
+        if (!DriveProtection.AllowsRecovery(protection, acceptedUnprotectedDrive))
+        {
+            throw new RecoveryUserException(
+                DriveProtection.Warning(protection) ?? string.Empty,
+                RecoveryDiagnostic.DestinationUnencrypted);
+        }
         var parent = Path.Combine(root, "Private Recoveries");
         Directory.CreateDirectory(parent);
         var attributes = File.GetAttributes(parent);
