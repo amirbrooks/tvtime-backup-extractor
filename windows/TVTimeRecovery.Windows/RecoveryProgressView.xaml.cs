@@ -3,58 +3,74 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace TVTimeRecovery.Windows;
 
-public sealed partial class RecoveryProgressView : UserControl
+public sealed partial class RecoveryProgressView : UserControl, IScreen
 {
-    private static readonly string[] Steps =
+    private static readonly (RecoveryStep From, string Words)[] BackupSteps =
     {
-        "Checking what you chose",
-        "Copying what TV Time saved",
-        "Reading your shows and films",
-        "Putting your history together",
-        "Checking the result",
+        (RecoveryStep.Checking, "Checking what you chose"),
+        (RecoveryStep.Copying, "Copying what TV Time saved"),
+        (RecoveryStep.Reading, "Reading your shows and films"),
+        (RecoveryStep.Building, "Putting your history together"),
+        (RecoveryStep.Verifying, "Checking the result"),
+    };
+
+    // The engine reads an export or Android files in one go, so the app shows no finer steps.
+    private static readonly (RecoveryStep From, string Words)[] FileSteps =
+    {
+        (RecoveryStep.Checking, "Checking what you chose"),
+        (RecoveryStep.Copying, "Reading your shows and films"),
+        (RecoveryStep.Verifying, "Checking the result"),
     };
 
     private readonly List<TextBlock> _rows = new();
+    private (RecoveryStep From, string Words)[] _steps = BackupSteps;
     private int _step = -1;
 
     internal event Action? CancelRequested;
 
+    public string Announcement => "Getting your shows back";
+
     public RecoveryProgressView()
     {
         InitializeComponent();
-        foreach (var step in Steps)
+    }
+
+    internal void Begin(bool fromBackup)
+    {
+        _steps = fromBackup ? BackupSteps : FileSteps;
+        _step = -1;
+        _rows.Clear();
+        StepList.Children.Clear();
+        foreach (var (_, words) in _steps)
         {
-            var row = new TextBlock { Text = step, TextWrapping = TextWrapping.Wrap };
+            var row = new TextBlock { Text = words, TextWrapping = TextWrapping.Wrap };
             _rows.Add(row);
             StepList.Children.Add(row);
         }
-    }
-
-    internal void Begin()
-    {
-        _step = -1;
         CancelButton.IsEnabled = true;
         Update(new RecoveryProgress(RecoveryStep.Checking));
     }
 
     internal void Update(RecoveryProgress progress)
     {
+        var reported = Array.FindLastIndex(_steps, step => step.From <= progress.Step);
         // The engine checks the source again after the password, so a step never moves back.
-        var step = Math.Max(_step, (int)progress.Step);
-        if (step != _step)
+        var current = Math.Max(_step, reported);
+        if (current != _step)
         {
-            _step = step;
+            _step = current;
             for (var index = 0; index < _rows.Count; index++)
             {
-                _rows[index].Text = index < step ? $"✓ {Steps[index]}" : Steps[index];
-                _rows[index].Opacity = index > step ? 0.6 : 1;
-                _rows[index].FontWeight = index == step
+                var words = _steps[index].Words;
+                _rows[index].Text = index < current ? $"✓ {words}" : words;
+                _rows[index].Opacity = index > current ? 0.6 : 1;
+                _rows[index].FontWeight = index == current
                     ? Microsoft.UI.Text.FontWeights.SemiBold
                     : Microsoft.UI.Text.FontWeights.Normal;
             }
-            StepAnnouncement.Text = $"Step {step + 1} of {Steps.Length}";
+            Say($"Step {current + 1} of {_steps.Length}", _steps[current].Words);
         }
-        var known = progress is { Current: not null, Total: > 0 } && (int)progress.Step == step;
+        var known = progress is { Current: not null, Total: > 0 } && reported == current;
         StepProgress.IsIndeterminate = !known;
         if (known)
         {
@@ -66,10 +82,16 @@ public sealed partial class RecoveryProgressView : UserControl
     internal void ShowStopping()
     {
         CancelButton.IsEnabled = false;
-        StepAnnouncement.Text = "Stopping safely. This can take a few seconds.";
+        Say("Stopping safely. This can take a few seconds.");
     }
 
-    internal void FocusFirst() => CancelButton.Focus(FocusState.Programmatic);
+    private void Say(string note, string? spokenDetail = null)
+    {
+        StepNote.Text = note;
+        ScreenReader.Say(StepNote, spokenDetail is null ? note : $"{note}: {spokenDetail}");
+    }
+
+    public void FocusFirst() => CancelButton.Focus(FocusState.Programmatic);
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => CancelRequested?.Invoke();
 }

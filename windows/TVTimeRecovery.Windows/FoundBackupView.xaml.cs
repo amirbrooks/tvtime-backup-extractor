@@ -5,7 +5,7 @@ using Windows.System;
 
 namespace TVTimeRecovery.Windows;
 
-public sealed partial class FoundBackupView : UserControl
+public sealed partial class FoundBackupView : UserControl, IScreen
 {
     private bool _driveReady;
 
@@ -16,6 +16,8 @@ public sealed partial class FoundBackupView : UserControl
     internal event Action? MakeBackupRequested;
     internal event Action? BackRequested;
 
+    public string Announcement => $"{HeadingText.Text}. {SelectedName.Text}. {SelectedDetail.Text}";
+
     public FoundBackupView()
     {
         InitializeComponent();
@@ -25,6 +27,7 @@ public sealed partial class FoundBackupView : UserControl
     {
         Clear();
         SensitiveConfirmation.IsChecked = false;
+        FolderNote.Visibility = Visibility.Collapsed;
         UnlockPanel.Visibility = Shown(selected.CanBeRead);
         UnreadableNote.Visibility = Shown(!selected.CanBeRead);
         OtherBackupsExpander.IsExpanded = !selected.CanBeRead;
@@ -41,6 +44,15 @@ public sealed partial class FoundBackupView : UserControl
         BackupRows.Fill(OtherBackups, others, backup => BackupChosen?.Invoke(backup));
     }
 
+    // Keeps the backup that's already here when another folder holds none.
+    internal void ShowFolderNote(string note)
+    {
+        FolderNote.Text = note;
+        FolderNote.Visibility = Visibility.Visible;
+        LookInFolderButton.Focus(FocusState.Programmatic);
+        ScreenReader.Say(FolderNote, note);
+    }
+
     internal void ShowDriveProblem(string? problem)
     {
         _driveReady = problem is null;
@@ -54,7 +66,7 @@ public sealed partial class FoundBackupView : UserControl
     // The password leaves the screen as soon as it is used or the screen changes.
     internal void Clear() => BackupPassword.Password = string.Empty;
 
-    internal void FocusFirst()
+    public void FocusFirst()
     {
         if (UnlockPanel.Visibility == Visibility.Visible)
             BackupPassword.Focus(FocusState.Programmatic);

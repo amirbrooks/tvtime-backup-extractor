@@ -455,12 +455,14 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
         for screen in ("found", "progress", "stop", "result", "failure-password"):
             self.assertIn(f'"{screen}"', script)
             self.assertIn(f'case "{screen}":', preview)
+        # The copy has to build with the reviewed SDK too.
+        self.assertIn('Copy-Item -LiteralPath (Join-Path $root "global.json")', script)
         # The preview never becomes part of the app that people install.
         self.assertNotIn("Preview", project)
 
     def test_passwords_leave_the_windows_screens(self) -> None:
         main_window = self.read("windows/TVTimeRecovery.Windows/MainWindow.xaml.cs")
-        change = main_window.split("private void ShowScreen(", 1)[1].split("private ", 1)[0]
+        change = main_window.split("private void ShowScreen<", 1)[1].split("private ", 1)[0]
         self.assertIn("Found.Clear();", change)
         self.assertIn("Source.Clear();", change)
         for screen, field in (

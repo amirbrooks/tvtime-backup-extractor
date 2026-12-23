@@ -42,9 +42,8 @@
     <StackPanel Spacing="6" HorizontalAlignment="Center">
       <HyperlinkButton x:Name="EarlierButton" Content="Show earlier recoveries"
         HorizontalAlignment="Center" Click="Earlier_Click" />
-      <TextBlock x:Name="EarlierNote" Text="There are no earlier recoveries to open on this PC."
-        HorizontalAlignment="Center" Visibility="Collapsed"
-        AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="EarlierNote" HorizontalAlignment="Center" TextWrapping="Wrap"
+        Visibility="Collapsed" />
       <TextBlock Text="Nothing leaves this PC" HorizontalAlignment="Center"
         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
     </StackPanel>

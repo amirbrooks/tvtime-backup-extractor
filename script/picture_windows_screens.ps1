@@ -70,11 +70,35 @@ function Assert-Heading([string]$Expected) {
     if ($actual -cne $Expected) { throw "Expected the heading '$Expected', but found '$actual'." }
 }
 
+# A picture shows how a screen looks. This says what a screen reader would find on it, and stops if
+# anything runs past the side of the window.
+function Write-ScreenWords([string]$Name) {
+    $window = $automation::FromHandle($script:app.MainWindowHandle)
+    $side = $window.Current.BoundingRectangle.Right
+    $words = New-Object System.Collections.Generic.List[string]
+    foreach ($control in $window.FindAll(
+        $descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+        $current = $control.Current
+        if ($current.Name -eq "" -or $current.BoundingRectangle.IsEmpty) { continue }
+        if ($current.BoundingRectangle.Right -gt $side) {
+            throw "On the screen $Name, '$($current.Name)' runs past the side of the window."
+        }
+        $kind = $current.ControlType.ProgrammaticName -replace "^ControlType\.", ""
+        if ($kind -notin @("Window", "Pane", "TitleBar", "MenuBar", "MenuItem", "Image")) {
+            $state = if ($current.IsEnabled) { "" } else { " (off)" }
+            $words.Add("  ${kind}: $($current.Name)$state")
+        }
+    }
+    Write-Host "Screen ${Name}:"
+    $words | ForEach-Object { Write-Host $_ }
+}
+
 function Save-Picture([string]$Name) {
     $script:app.Refresh()
     if ($script:app.HasExited -or -not $script:app.Responding) {
         throw "The Windows app stopped before the picture named $Name."
     }
+    Write-ScreenWords $Name
     $bounds = $automation::FromHandle(
         $script:app.MainWindowHandle).Current.BoundingRectangle
     $bitmap = New-Object System.Drawing.Bitmap([int]$bounds.Width, [int]$bounds.Height)
@@ -165,6 +189,7 @@ try {
     $copy = Join-Path $WorkRoot "app"
     Copy-Item -LiteralPath (Join-Path $root "windows\TVTimeRecovery.Windows") `
         -Destination $copy -Recurse
+    Copy-Item -LiteralPath (Join-Path $root "global.json") -Destination $WorkRoot
     Copy-Item -Path (Join-Path $root "windows\TVTimeRecovery.Windows.Preview\*.cs") `
         -Destination $copy -Force
     $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
@@ -181,7 +206,7 @@ try {
     if ($preview.Count -ne 1) { throw "The copy for the later screens was not one program." }
     $number = 10
     foreach ($screen in @(
-        "found", "progress", "stop", "result", "result-empty",
+        "found", "progress", "progress-export", "stop", "result", "result-empty",
         "failure-password", "failure-version", "failure-space"
     )) {
         Start-Process -FilePath $preview[0].FullName -ArgumentList $screen

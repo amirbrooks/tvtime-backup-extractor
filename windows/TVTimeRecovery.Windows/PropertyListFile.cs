@@ -12,6 +12,7 @@ internal static class PropertyListFile
 {
     private const long MaximumBytes = 64L * 1024 * 1024;
     private const int MaximumEntries = 100_000;
+    private const int MaximumTextLength = 1024;
 
     // Values are bool, string, DateTimeOffset, or a list of strings.
     internal static IReadOnlyDictionary<string, object> Read(string path, params string[] names)
@@ -145,7 +146,7 @@ internal static class PropertyListFile
             if (kind != 0xD) throw new InvalidDataException();
             for (var index = 0; index < count; index++)
             {
-                if (Value(Reference(start + (long)index * _referenceSize)) is not string key ||
+                if (Text(Reference(start + (long)index * _referenceSize)) is not { } key ||
                     !wanted.Contains(key))
                     continue;
                 var value = Reference(start + ((long)count + index) * _referenceSize);
@@ -163,22 +164,34 @@ internal static class PropertyListFile
                 case 0x3:
                     var seconds = BinaryPrimitives.ReadDoubleBigEndian(Bytes(start, 8));
                     return Epoch.AddSeconds(seconds);
-                case 0x5:
-                    return Encoding.ASCII.GetString(Bytes(start, count));
-                case 0x6:
-                    return Encoding.BigEndianUnicode.GetString(Bytes(start, checked(count * 2)));
+                case 0x5 or 0x6:
+                    return Text(reference);
                 case 0xA:
                     var strings = new List<string>();
                     for (var index = 0; index < count; index++)
                     {
-                        var item = Reference(start + (long)index * _referenceSize);
                         // Only strings are read here, so an array can never lead back to itself.
-                        if (Header(item).Kind is 0x5 or 0x6) strings.Add((string)Value(item)!);
+                        if (Text(Reference(start + (long)index * _referenceSize)) is { } text)
+                            strings.Add(text);
                     }
                     return strings;
                 default:
                     return null;
             }
+        }
+
+        // Nothing this app looks for is long. A small file can point at one huge text many times, so
+        // long ones are left out.
+        private string? Text(long reference)
+        {
+            var (kind, count, start) = Header(reference);
+            if (count > MaximumTextLength) return null;
+            return kind switch
+            {
+                0x5 => Encoding.ASCII.GetString(Bytes(start, count)),
+                0x6 => Encoding.BigEndianUnicode.GetString(Bytes(start, count * 2)),
+                _ => null,
+            };
         }
 
         private (int Kind, int Count, long Start) Header(long reference)

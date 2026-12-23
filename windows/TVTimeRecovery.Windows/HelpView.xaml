@@ -4,7 +4,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <StackPanel Spacing="18">
     <StackPanel x:Name="NoBackupHelp" Spacing="14" Visibility="Collapsed">
-      <TextBlock Text="No TV Time backup found yet" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
+      <TextBlock x:Name="NoBackupHeading" Text="No TV Time backup found yet" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
         AutomationProperties.HeadingLevel="Level1" />
       <TextBlock x:Name="SearchedNote" TextWrapping="Wrap" />
       <TextBlock TextWrapping="Wrap" Text="Is TV Time still on your iPhone or iPad?" />
@@ -28,7 +28,7 @@
     </StackPanel>
 
     <StackPanel x:Name="DeletedAppHelp" Spacing="14" Visibility="Collapsed">
-      <TextBlock Text="If you've deleted TV Time" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
+      <TextBlock x:Name="DeletedAppHeading" Text="If you've deleted TV Time" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
         AutomationProperties.HeadingLevel="Level1" />
       <TextBlock TextWrapping="Wrap" Text="A new backup won't have it. These might:" />
       <TextBlock TextWrapping="Wrap" Text="• Any computer you've backed this phone up to, even years ago." />
@@ -43,7 +43,7 @@
     </StackPanel>
 
     <StackPanel x:Name="PasswordHelp" Spacing="14" Visibility="Collapsed">
-      <TextBlock Text="Forgotten the backup password?" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
+      <TextBlock x:Name="PasswordHeading" Text="Forgotten the backup password?" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
         AutomationProperties.HeadingLevel="Level1" />
       <TextBlock TextWrapping="Wrap" Text="Without it, nobody can open that backup. Try these in order:" />
       <TextBlock TextWrapping="Wrap" Text="1. Try passwords you used when you got the phone. You can try as often as you like." />

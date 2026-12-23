@@ -87,13 +87,15 @@ internal static partial class RecoveryOutputValidator
     {
         var aggregates = RequireExactObject(
             aggregatesValue, "extraction", "analysis", "report");
-        ValidateExtractionAggregate(aggregates.GetProperty("extraction"), rawTreeFiles, rawTreeBytes);
-        var summary = ValidateAnalysisAggregate(aggregates.GetProperty("analysis"), rawTreeFiles);
+        var sizeDifferences = ValidateExtractionAggregate(
+            aggregates.GetProperty("extraction"), rawTreeFiles, rawTreeBytes);
+        var summary = ValidateAnalysisAggregate(
+            aggregates.GetProperty("analysis"), rawTreeFiles, sizeDifferences);
         ValidateReportAggregate(aggregates.GetProperty("report"), pdfStatus);
         return summary;
     }
 
-    private static void ValidateExtractionAggregate(
+    private static long ValidateExtractionAggregate(
         JsonElement value, long rawTreeFiles, long rawTreeBytes)
     {
         var aggregate = RequireExactObject(
@@ -114,10 +116,11 @@ internal static partial class RecoveryOutputValidator
         if (filesExpected != filesExtracted || filesExtracted != rawTreeFiles ||
             bytesExtracted != rawTreeBytes || discrepancyCount > filesExpected)
             throw InvalidOutput();
+        return discrepancyCount;
     }
 
     private static RecoverySummary ValidateAnalysisAggregate(
-        JsonElement value, long filesCopied)
+        JsonElement value, long filesCopied, long sizeDifferences)
     {
         var aggregate = RequireExactObject(
             value, "series_library", "watched_movies", "movie_watchlist", "favorite_shows",
@@ -149,7 +152,8 @@ internal static partial class RecoveryOutputValidator
             FavoriteFilms: counts[4],
             WatchDates: counts[5],
             WatchDatesWithTitles: watchEventsWithTitles,
-            FilesCopied: filesCopied);
+            FilesCopied: filesCopied,
+            SizeDifferences: sizeDifferences);
     }
 
     private static void ValidateReportAggregate(JsonElement value, string pdfStatus)

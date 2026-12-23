@@ -50,6 +50,14 @@ internal sealed record BackupCandidate(
     }
 }
 
+// Why a search found nothing, when the folder itself is the reason.
+internal enum FolderProblem
+{
+    None,
+    Link,
+    Unreadable,
+}
+
 // Finds backups and says which one to try first. What a backup says about itself is only a hint, so
 // a missing or unusual list never hides a backup from the person who owns it.
 internal static class BackupCatalog
@@ -90,6 +98,31 @@ internal static class BackupCatalog
             .ThenByDescending(backup => backup.BackedUpAt ?? DateTimeOffset.MinValue)
             .ThenBy(backup => backup.Path, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+    }
+
+    // The app and the engine never follow a link. Someone who moved their backups to another drive
+    // that way has to pick the real folder, so they need to be told.
+    internal static FolderProblem ProblemWith(IEnumerable<string> folders)
+    {
+        var worst = FolderProblem.None;
+        foreach (var folder in folders)
+        {
+            if (Attributes(folder) is not { } attributes) continue;
+            if ((attributes & FileAttributes.ReparsePoint) != 0) return FolderProblem.Link;
+            try
+            {
+                foreach (var child in Directory.EnumerateDirectories(folder))
+                {
+                    if (Attributes(child) is { } value && (value & FileAttributes.ReparsePoint) != 0)
+                        return FolderProblem.Link;
+                }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                worst = FolderProblem.Unreadable;
+            }
+        }
+        return worst;
     }
 
     private static IEnumerable<string> BackupsAt(string folder)

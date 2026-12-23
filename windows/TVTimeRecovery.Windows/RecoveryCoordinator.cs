@@ -132,11 +132,13 @@ internal static class PrivateRecoveryStore
         return parent;
     }
 
-    // Null until the first recovery on this PC has started.
+    // Null when no recovery has left anything on this PC.
     public static string? ExistingParent()
     {
         var parent = Path.Combine(ApplicationData.Current.LocalFolder.Path, "Private Recoveries");
-        return Directory.Exists(parent) ? parent : null;
+        return Directory.Exists(parent) && Directory.EnumerateDirectories(parent).Any()
+            ? parent
+            : null;
     }
 
     public static string FreshOutput(string parent)

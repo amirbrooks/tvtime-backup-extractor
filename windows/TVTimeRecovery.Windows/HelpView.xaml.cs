@@ -10,12 +10,19 @@ internal enum HelpTopic
     ForgottenPassword,
 }
 
-public sealed partial class HelpView : UserControl
+public sealed partial class HelpView : UserControl, IScreen
 {
     internal event Action? BackRequested;
     internal event Action? LookAgainRequested;
     internal event Action? LookInFolderRequested;
     internal event Action? WhereToLookRequested;
+
+    public string Announcement => (NoBackupHelp.Visibility, DeletedAppHelp.Visibility) switch
+    {
+        (Visibility.Visible, _) => $"{NoBackupHeading.Text}. {SearchedNote.Text}",
+        (_, Visibility.Visible) => DeletedAppHeading.Text,
+        _ => PasswordHeading.Text,
+    };
 
     public HelpView()
     {
@@ -34,7 +41,7 @@ public sealed partial class HelpView : UserControl
         LookAgainButton.Visibility = Shown(topic != HelpTopic.ForgottenPassword);
     }
 
-    internal void FocusFirst() => HelpBackButton.Focus(FocusState.Programmatic);
+    public void FocusFirst() => HelpBackButton.Focus(FocusState.Programmatic);
 
     private static Visibility Shown(bool value) =>
         value ? Visibility.Visible : Visibility.Collapsed;

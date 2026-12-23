@@ -10,8 +10,7 @@
     <InfoBar x:Name="DriveNotice" IsOpen="False" IsClosable="False" Severity="Warning" />
     <StackPanel Spacing="8">
       <Button x:Name="ChooseSourceButton" Click="Choose_Click" />
-      <TextBlock x:Name="SelectionStatus" Text="Nothing chosen yet"
-        AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="SelectionStatus" Text="Nothing chosen yet" />
     </StackPanel>
     <PasswordBox x:Name="SourcePassword" Header="Export password (only if the ZIP has one)"
       IsPasswordRevealButtonEnabled="False" />

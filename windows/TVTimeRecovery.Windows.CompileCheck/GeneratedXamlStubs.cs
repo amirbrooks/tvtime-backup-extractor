@@ -12,6 +12,7 @@ public partial class App
 
 public sealed partial class MainWindow
 {
+    private readonly ProgressBar Searching = new();
     private readonly ScrollViewer PageScroller = new();
     private readonly StartView Start = new();
     private readonly HelpView Help = new();
@@ -36,9 +37,12 @@ public sealed partial class StartView
 public sealed partial class HelpView
 {
     private readonly StackPanel NoBackupHelp = new();
+    private readonly TextBlock NoBackupHeading = new();
     private readonly TextBlock SearchedNote = new();
     private readonly StackPanel DeletedAppHelp = new();
+    private readonly TextBlock DeletedAppHeading = new();
     private readonly StackPanel PasswordHelp = new();
+    private readonly TextBlock PasswordHeading = new();
     private readonly Button HelpBackButton = new();
     private readonly Button LookInFolderButton = new();
     private readonly Button LookAgainButton = new();
@@ -59,6 +63,8 @@ public sealed partial class FoundBackupView
     private readonly Button RecoverButton = new();
     private readonly Expander OtherBackupsExpander = new();
     private readonly StackPanel OtherBackups = new();
+    private readonly Button LookInFolderButton = new();
+    private readonly TextBlock FolderNote = new();
     private readonly Button FoundBackButton = new();
 
     private void InitializeComponent() { }
@@ -82,7 +88,7 @@ public sealed partial class RecoveryProgressView
 {
     private readonly ProgressBar StepProgress = new();
     private readonly StackPanel StepList = new();
-    private readonly TextBlock StepAnnouncement = new();
+    private readonly TextBlock StepNote = new();
     private readonly Button CancelButton = new();
 
     private void InitializeComponent() { }
@@ -96,6 +102,7 @@ public sealed partial class RecoveryResultView
     private readonly StackPanel MainActions = new();
     private readonly Button OpenHtmlButton = new();
     private readonly InfoBar OpenProblem = new();
+    private readonly InfoBar SizeDifferences = new();
     private readonly Button OpenPdfButton = new();
     private readonly TextBlock PdfOmitted = new();
     private readonly StackPanel CountDetails = new();

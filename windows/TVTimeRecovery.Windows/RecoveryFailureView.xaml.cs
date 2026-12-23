@@ -3,11 +3,13 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace TVTimeRecovery.Windows;
 
-public sealed partial class RecoveryFailureView : UserControl
+public sealed partial class RecoveryFailureView : UserControl, IScreen
 {
     internal event Action? TryAgainRequested;
     internal event Action? StartAgainRequested;
     internal event Action<BackupCandidate>? BackupChosen;
+
+    public string Announcement => $"{HeadingText.Text}. {MessageText.Text} {ReferenceText.Text}";
 
     public RecoveryFailureView()
     {
@@ -27,7 +29,7 @@ public sealed partial class RecoveryFailureView : UserControl
         OtherBackupsPanel.Visibility = others.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    internal void FocusFirst() => TryAgainButton.Focus(FocusState.Programmatic);
+    public void FocusFirst() => TryAgainButton.Focus(FocusState.Programmatic);
 
     private void TryAgain_Click(object sender, RoutedEventArgs e) => TryAgainRequested?.Invoke();
 

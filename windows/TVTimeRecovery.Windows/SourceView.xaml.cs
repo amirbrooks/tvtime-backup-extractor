@@ -3,7 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace TVTimeRecovery.Windows;
 
-public sealed partial class SourceView : UserControl
+public sealed partial class SourceView : UserControl, IScreen
 {
     private bool _driveReady;
     private string? _path;
@@ -11,6 +11,8 @@ public sealed partial class SourceView : UserControl
     internal event Action? ChooseRequested;
     internal event Action<string, string>? RecoverRequested;
     internal event Action? BackRequested;
+
+    public string Announcement => HeadingText.Text;
 
     public SourceView()
     {
@@ -46,6 +48,7 @@ public sealed partial class SourceView : UserControl
     {
         _path = path;
         SelectionStatus.Text = path is null ? "Nothing chosen yet" : "Chosen";
+        if (path is not null) ScreenReader.Say(SelectionStatus, SelectionStatus.Text);
         UpdateRecoverButton();
     }
 
@@ -59,7 +62,7 @@ public sealed partial class SourceView : UserControl
     // The password leaves the screen as soon as it is used or the screen changes.
     internal void Clear() => SourcePassword.Password = string.Empty;
 
-    internal void FocusFirst() => ChooseSourceButton.Focus(FocusState.Programmatic);
+    public void FocusFirst() => ChooseSourceButton.Focus(FocusState.Programmatic);
 
     private void Input_Changed(object sender, RoutedEventArgs e) => UpdateRecoverButton();
 

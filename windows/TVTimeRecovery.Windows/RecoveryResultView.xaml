@@ -5,8 +5,8 @@
   <StackPanel Spacing="22">
     <TextBlock x:Name="HeadingText" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
       AutomationProperties.HeadingLevel="Level1" />
-    <TextBlock x:Name="EmptyNote" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-      Text="TV Time's files were copied, but they held no shows, films, or watch dates." />
+    <TextBlock x:Name="EmptyNote" TextWrapping="Wrap" Visibility="Collapsed"
+      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
     <VariableSizedWrapGrid x:Name="Counts" Orientation="Horizontal" ItemWidth="180" />
     <StackPanel x:Name="MainActions" Spacing="10">
       <Button x:Name="OpenHtmlButton" Content="See my shows" MinWidth="220" Padding="24,12"
@@ -18,8 +18,13 @@
     </StackPanel>
     <InfoBar x:Name="OpenProblem" IsOpen="False" Severity="Warning" Title="That didn't open"
       Message="Windows couldn't open the result. Your recovery is still there." />
+    <InfoBar x:Name="SizeDifferences" IsOpen="False" IsClosable="False" Severity="Warning"
+      Title="Some files had a different size than expected"
+      Message="Every file was still copied. The reports list them under Copy-size differences." />
     <TextBlock TextWrapping="Wrap"
       Text="Keep the original until you've checked that your shows look right." />
+    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+      Text="Opening a report can add its filename to browser or viewer history and Windows Recent Items. Keep the reports out of OneDrive and other synced folders." />
     <Expander Header="All the reports" HorizontalAlignment="Stretch"
       HorizontalContentAlignment="Stretch">
       <StackPanel Spacing="8">
@@ -28,8 +33,6 @@
         <TextBlock x:Name="PdfOmitted" TextWrapping="Wrap" Visibility="Collapsed"
           Text="A PDF wasn't made, because it couldn't show every character. The other reports are complete." />
         <Button Content="Open the text version" Click="OpenMarkdown_Click" />
-        <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-          Text="Opening a private report can add its filename to browser or viewer history and Windows Recent Items." />
       </StackPanel>
     </Expander>
     <Expander Header="All the counts, and how it was checked" HorizontalAlignment="Stretch"

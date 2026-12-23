@@ -43,13 +43,14 @@
         <StackPanel x:Name="OtherBackups" Spacing="12" />
         <Button x:Name="LookInFolderButton" Content="Look in another folder"
           Click="LookInFolder_Click" />
+        <TextBlock x:Name="FolderNote" TextWrapping="Wrap" Visibility="Collapsed" />
       </StackPanel>
     </Expander>
     <Expander Header="What happens to your files" HorizontalAlignment="Stretch"
       HorizontalContentAlignment="Stretch">
       <StackPanel Spacing="8">
         <TextBlock TextWrapping="Wrap" Text="• The backup is only read. The app checks that it's finished and encrypted before it recovers anything." />
-        <TextBlock TextWrapping="Wrap" Text="• Results stay in this app's private folder on this PC. If you uninstall the app, Windows can remove them, so copy what you want to keep." />
+        <TextBlock TextWrapping="Wrap" Text="• Results stay in this app's private folder on this PC. If you uninstall the app, Windows can remove them, so copy what you want to keep to a private folder, outside OneDrive and other synced folders." />
         <TextBlock TextWrapping="Wrap" Text="• An iPhone or iPad backup needs Windows 11, and drive encryption has to be on." />
       </StackPanel>
     </Expander>

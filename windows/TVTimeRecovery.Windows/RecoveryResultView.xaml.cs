@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace TVTimeRecovery.Windows;
 
-public sealed partial class RecoveryResultView : UserControl
+public sealed partial class RecoveryResultView : UserControl, IScreen
 {
     internal event Action? HtmlRequested;
     internal event Action? PdfRequested;
@@ -13,18 +13,25 @@ public sealed partial class RecoveryResultView : UserControl
     internal event Action? RevealRequested;
     internal event Action? StartAgainRequested;
 
+    public string Announcement => EmptyNote.Visibility == Visibility.Visible
+        ? $"{HeadingText.Text}. {EmptyNote.Text}"
+        : HeadingText.Text;
+
     public RecoveryResultView()
     {
         InitializeComponent();
     }
 
-    internal void Show(RecoverySummary summary, bool hasPdf)
+    internal void Show(RecoverySummary summary, bool hasPdf, bool fromBackup)
     {
         OpenProblem.IsOpen = false;
         HeadingText.Text = summary.HasRecords
             ? "Your TV Time history is back"
             : "We couldn't find any TV Time shows";
+        EmptyNote.Text = "TV Time's files were copied, but they held no shows, films, or watch dates." +
+            (fromBackup ? " An older backup may have more." : string.Empty);
         EmptyNote.Visibility = Shown(!summary.HasRecords);
+        SizeDifferences.IsOpen = summary.SizeDifferences > 0;
         MainActions.Visibility = Shown(summary.HasRecords);
         OpenPdfButton.Visibility = Shown(hasPdf);
         PdfOmitted.Visibility = Shown(!hasPdf);
@@ -46,6 +53,7 @@ public sealed partial class RecoveryResultView : UserControl
         AddDetail("Watch dates", summary.WatchDates);
         AddDetail("Watch dates matched to a title", summary.WatchDatesWithTitles);
         AddDetail("TV Time files copied", summary.FilesCopied);
+        AddDetail("Files with a different size than expected", summary.SizeDifferences);
         CountDetails.Children.Add(new TextBlock
         {
             Text = "The app checked every file it made against its size and fingerprint before it showed this screen.",
@@ -55,7 +63,7 @@ public sealed partial class RecoveryResultView : UserControl
 
     internal void ShowOpenProblem() => OpenProblem.IsOpen = true;
 
-    internal void FocusFirst()
+    public void FocusFirst()
     {
         if (MainActions.Visibility == Visibility.Visible)
             OpenHtmlButton.Focus(FocusState.Programmatic);

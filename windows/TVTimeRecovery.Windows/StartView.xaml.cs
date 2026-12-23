@@ -3,13 +3,15 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace TVTimeRecovery.Windows;
 
-public sealed partial class StartView : UserControl
+public sealed partial class StartView : UserControl, IScreen
 {
     internal event Action? FindRequested;
     internal event Action<HelpTopic>? HelpRequested;
     internal event Action<string>? OtherSourceRequested;
     internal event Action? EarlierRequested;
     internal event Action? DriveCheckRequested;
+
+    public string Announcement => string.Empty;
 
     public StartView()
     {
@@ -18,9 +20,14 @@ public sealed partial class StartView : UserControl
 
     internal void ShowDriveProblem(string? problem) => DriveNoticeText.Show(DriveNotice, problem);
 
-    internal void ShowNoEarlierRecoveries() => EarlierNote.Visibility = Visibility.Visible;
+    internal void ShowEarlierNote(string? note)
+    {
+        EarlierNote.Text = note ?? string.Empty;
+        EarlierNote.Visibility = note is null ? Visibility.Collapsed : Visibility.Visible;
+        if (note is not null) ScreenReader.Say(EarlierNote, note);
+    }
 
-    internal void FocusFirst() => FindButton.Focus(FocusState.Programmatic);
+    public void FocusFirst() => FindButton.Focus(FocusState.Programmatic);
 
     private void Find_Click(object sender, RoutedEventArgs e) => FindRequested?.Invoke();
 

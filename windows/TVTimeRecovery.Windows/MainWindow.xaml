@@ -5,6 +5,8 @@
   xmlns:local="using:TVTimeRecovery.Windows"
   Title="TV Time Backup Extractor">
   <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <ProgressBar x:Name="Searching" IsIndeterminate="True" VerticalAlignment="Top"
+      Visibility="Collapsed" AutomationProperties.Name="Looking for backups" />
     <ScrollViewer x:Name="PageScroller">
       <!-- Every screen loads with the window, so a broken one stops the launch check. -->
       <Grid MaxWidth="600" Padding="32,40" HorizontalAlignment="Stretch">

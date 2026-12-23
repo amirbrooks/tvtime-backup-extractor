@@ -13,7 +13,7 @@ public sealed partial class MainWindow : Window
 {
     private const string EncryptedBackup = "ios_encrypted_backup";
 
-    private readonly UIElement[] _screens;
+    private readonly Control[] _screens;
     private IReadOnlyList<BackupCandidate> _backups = Array.Empty<BackupCandidate>();
     private BackupCandidate? _selectedBackup;
     private string _sourceKind = EncryptedBackup;
@@ -27,15 +27,17 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _screens = new UIElement[] { Start, Help, Found, Source, Progress, Result, Failure };
+        _screens = new Control[] { Start, Help, Found, Source, Progress, Result, Failure };
         ConnectScreens();
         AppWindow.Closing += Window_Closing;
         // People leave to turn encryption on, so look again whenever they come back.
-        Activated += (_, args) =>
-        {
-            if (args.WindowActivationState != WindowActivationState.Deactivated) ShowDriveProblem();
-        };
+        Activated += Window_Activated;
         ShowDriveProblem();
+    }
+
+    private void Window_Activated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState != WindowActivationState.Deactivated) ShowDriveProblem();
     }
 
     private void ConnectScreens()
@@ -86,7 +88,8 @@ public sealed partial class MainWindow : Window
         return problem is not null;
     }
 
-    private void ShowScreen(UIElement screen, Action focus)
+    private void ShowScreen<TScreen>(TScreen screen)
+        where TScreen : Control, IScreen
     {
         // A password never waits on a screen that nobody is looking at.
         Found.Clear();
@@ -97,7 +100,11 @@ public sealed partial class MainWindow : Window
                 : Visibility.Collapsed;
         PageScroller.ChangeView(null, 0, null, disableAnimation: true);
         // A control can take focus only once its screen has been laid out.
-        DispatcherQueue.TryEnqueue(() => focus());
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            screen.FocusFirst();
+            ScreenReader.Say(screen, screen.Announcement);
+        });
     }
 
     private void ShowStart()
@@ -105,13 +112,14 @@ public sealed partial class MainWindow : Window
         ClearCompletedOutput();
         _selectedBackup = null;
         ShowDriveProblem();
-        ShowScreen(Start, Start.FocusFirst);
+        Start.ShowEarlierNote(null);
+        ShowScreen(Start);
     }
 
     private void ShowHelp(HelpTopic topic, string? searched = null)
     {
         Help.Show(topic, searched);
-        ShowScreen(Help, Help.FocusFirst);
+        ShowScreen(Help);
     }
 
     // The password help is only reached from a backup, so it goes back to that backup.
@@ -123,17 +131,23 @@ public sealed partial class MainWindow : Window
 
     private async void FindBackups()
     {
-        var backups = await FindAsync(BackupCatalog.UsualFolders());
-        _backups = backups;
-        if (backups.Count > 0)
+        var folders = BackupCatalog.UsualFolders();
+        var problem = await SearchAsync(folders);
+        if (_activeRecovery is not null) return;
+        if (_backups.Count > 0)
         {
-            ShowBackup(backups[0]);
+            ShowBackup(_backups[0]);
             return;
         }
-        _selectedBackup = null;
-        ShowHelp(
-            HelpTopic.NoBackup,
-            "The app looked in the two folders where Apple's Windows apps keep backups. If yours is somewhere else, choose Look in a folder.");
+        ShowHelp(HelpTopic.NoBackup, problem switch
+        {
+            FolderProblem.Link =>
+                "The folder Apple's Windows apps use holds a link to another place, and the app doesn't follow links. Choose Look in a folder, then pick the real folder.",
+            FolderProblem.Unreadable =>
+                "Windows didn't let the app open the folder where Apple's Windows apps keep backups. Choose Look in a folder, then pick your backup.",
+            _ =>
+                "The app looked in the two folders where Apple's Windows apps keep backups. If yours is somewhere else, choose Look in a folder.",
+        });
     }
 
     private async void LookInFolder()
@@ -142,29 +156,61 @@ public sealed partial class MainWindow : Window
         picker.FileTypeFilter.Add("*");
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
         if (await picker.PickSingleFolderAsync() is not { } folder) return;
+        var known = _backups;
         // People often pick a folder one or two levels above the backups.
-        var backups = await FindAsync(new[]
+        var problem = await SearchAsync(new[]
         {
             folder.Path,
             Path.Combine(folder.Path, "Backup"),
             Path.Combine(folder.Path, "MobileSync", "Backup"),
         });
-        if (backups.Count == 0)
+        if (_activeRecovery is not null) return;
+        if (!ReferenceEquals(_backups, known))
         {
-            _selectedBackup = null;
-            ShowHelp(
-                HelpTopic.NoBackup,
-                "That folder doesn't hold an iPhone or iPad backup. A backup is a folder with a file named Manifest.db inside.");
+            ShowBackup(_backups[0]);
             return;
         }
-        _backups = backups
-            .Concat(_backups.Where(known => backups.All(backup => !SameBackup(backup, known))))
-            .ToArray();
-        ShowBackup(backups[0]);
+        var note = problem switch
+        {
+            FolderProblem.Link =>
+                "That folder is a link or holds one, and the app doesn't follow links. Pick the real folder it points to.",
+            FolderProblem.Unreadable =>
+                "Windows didn't let the app open that folder.",
+            _ =>
+                "That folder doesn't hold an iPhone or iPad backup. A backup is a folder with a file named Manifest.db inside.",
+        };
+        if (_selectedBackup is not null && Found.Visibility == Visibility.Visible)
+            Found.ShowFolderNote(note);
+        else ShowHelp(HelpTopic.NoBackup, note);
     }
 
-    private static Task<IReadOnlyList<BackupCandidate>> FindAsync(IEnumerable<string> folders) =>
-        Task.Run(() => BackupCatalog.Find(folders));
+    // Puts what it finds ahead of the backups already known. The screen waits, so nobody can start
+    // a recovery that the end of a slow search would then replace.
+    private async Task<FolderProblem> SearchAsync(IReadOnlyList<string> folders)
+    {
+        foreach (var screen in _screens) screen.IsEnabled = false;
+        Searching.Visibility = Visibility.Visible;
+        try
+        {
+            var known = _backups;
+            var (merged, problem) = await Task.Run(() =>
+            {
+                var found = BackupCatalog.Find(folders);
+                return found.Count == 0
+                    ? (known, BackupCatalog.ProblemWith(folders))
+                    : (found.Concat(known.Where(old =>
+                        found.All(backup => !SameBackup(backup, old)))).ToArray(),
+                        FolderProblem.None);
+            });
+            _backups = merged;
+            return problem;
+        }
+        finally
+        {
+            Searching.Visibility = Visibility.Collapsed;
+            foreach (var screen in _screens) screen.IsEnabled = true;
+        }
+    }
 
     private static bool SameBackup(BackupCandidate first, BackupCandidate second) =>
         string.Equals(first.Path, second.Path, StringComparison.OrdinalIgnoreCase);
@@ -175,7 +221,7 @@ public sealed partial class MainWindow : Window
         _selectedBackup = backup;
         Found.Show(backup, OtherBackups(backup));
         ShowDriveProblem();
-        ShowScreen(Found, Found.FocusFirst);
+        ShowScreen(Found);
     }
 
     private BackupCandidate[] OtherBackups(BackupCandidate chosen) =>
@@ -187,7 +233,7 @@ public sealed partial class MainWindow : Window
         _selectedBackup = null;
         Source.Show(kind);
         ShowDriveProblem();
-        ShowScreen(Source, Source.FocusFirst);
+        ShowScreen(Source);
     }
 
     private async void Window_Closing(AppWindow sender, AppWindowClosingEventArgs args)
@@ -244,8 +290,8 @@ public sealed partial class MainWindow : Window
     {
         if (_activeRecovery is not null || ShowDriveProblem()) return;
         ClearCompletedOutput();
-        Progress.Begin();
-        ShowScreen(Progress, Progress.FocusFirst);
+        Progress.Begin(sourceKind == EncryptedBackup);
+        ShowScreen(Progress);
         var activeRecovery = RunRecoveryAsync(sourceKind, sourcePath, password);
         _activeRecovery = activeRecovery;
         try
@@ -274,8 +320,11 @@ public sealed partial class MainWindow : Window
                 progress => DispatcherQueue.TryEnqueue(() => Progress.Update(progress)),
                 _cancellation.Token);
             _completedOutput = completed;
-            Result.Show(completed.Summary, completed.PdfReport is not null);
-            ShowScreen(Result, Result.FocusFirst);
+            Result.Show(
+                completed.Summary,
+                hasPdf: completed.PdfReport is not null,
+                fromBackup: sourceKind == EncryptedBackup);
+            ShowScreen(Result);
             RecoveryDiagnostics.Record(RecoveryDiagnostic.RecoveryCompleted);
         }
         catch (OperationCanceledException)
@@ -307,18 +356,19 @@ public sealed partial class MainWindow : Window
             ? OtherBackups(backup).Where(other => other.CanBeRead).ToArray()
             : Array.Empty<BackupCandidate>();
         Failure.Show(failure, others);
-        ShowScreen(Failure, Failure.FocusFirst);
+        ShowScreen(Failure);
     }
 
     private void TryAgain()
     {
-        if (_selectedBackup is { } backup) ShowBackup(backup);
-        else ShowSource(_sourceKind);
+        // The choice and the tick stay. Only the password has to be typed again.
+        if (_sourceKind == EncryptedBackup) ShowScreen(Found);
+        else ShowScreen(Source);
     }
 
     private async void AskToStop()
     {
-        if (_stopQuestion is not null) return;
+        if (_stopQuestion is not null || Content.XamlRoot is null) return;
         _stopQuestion = new ContentDialog
         {
             XamlRoot = Content.XamlRoot,
@@ -397,9 +447,10 @@ public sealed partial class MainWindow : Window
         }
         catch
         {
-            // The same short note covers a folder that isn't there and one Windows won't open.
+            Start.ShowEarlierNote("Windows couldn't open the folder. Your earlier recoveries are still there.");
+            return;
         }
-        Start.ShowNoEarlierRecoveries();
+        Start.ShowEarlierNote("There are no earlier recoveries on this PC.");
     }
 
     private static async Task LaunchPrivateFileAsync(string path)

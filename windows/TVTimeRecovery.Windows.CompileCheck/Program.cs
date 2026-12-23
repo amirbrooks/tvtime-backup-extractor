@@ -148,7 +148,7 @@ internal static class CompileCheckProgram
             Require(File.Exists(accepted.TrackerImport));
             Require(accepted.PdfReport is null || File.Exists(accepted.PdfReport));
             Require(accepted.Summary.HasRecords);
-            Require(steps.Contains(RecoveryStep.Reading) && steps.Contains(RecoveryStep.Verifying));
+            Require(steps.Contains(RecoveryStep.Copying) && steps.Contains(RecoveryStep.Verifying));
             Console.WriteLine($"Windows app recovery completed: {kind}");
         }
 
@@ -279,8 +279,55 @@ internal static class CompileCheckProgram
         var binary = BackupCatalog.Find(new[] { older }).Single();
         Require(binary.Name == "Synthetic Téléphone" && binary.TVTime == TVTimePresence.Listed);
         Require(binary.BackedUpAt == new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero));
+
+        // Many items can point at one long text. None of it is read, and nothing slows down.
+        File.WriteAllBytes(Path.Combine(older, "Info.plist"), RepeatedTextPropertyList());
+        Require(BackupCatalog.Find(new[] { older }).Single().TVTime == TVTimePresence.NotListed);
+
         Require(BackupCatalog.UsualFolders().Count == 2);
+        Require(BackupCatalog.ProblemWith(new[] { folder, Path.Combine(folder, "missing") }) ==
+            FolderProblem.None);
         Console.WriteLine("Windows backup list: 5 invented backups found and put in order");
+    }
+
+    // {"Installed Applications": [one 1,000,000-character text, 50,000 times]}
+    private static byte[] RepeatedTextPropertyList()
+    {
+        const int items = 50_000;
+        const int length = 1_000_000;
+        using var stream = new MemoryStream();
+        var offsets = new List<int>();
+        void Begin() => offsets.Add((int)stream.Position);
+        void WriteNumber(int value) => stream.Write(new[]
+        {
+            (byte)0x12, (byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value,
+        });
+        stream.Write("bplist00"u8);
+        Begin();
+        stream.Write(new byte[] { 0xD1, 1, 2 });
+        Begin();
+        stream.Write(new byte[] { 0x5F, 0x10, 22 });
+        stream.Write("Installed Applications"u8);
+        Begin();
+        stream.WriteByte(0xAF);
+        WriteNumber(items);
+        stream.Write(Enumerable.Repeat((byte)3, items).ToArray());
+        Begin();
+        stream.WriteByte(0x5F);
+        WriteNumber(length);
+        stream.Write(Enumerable.Repeat((byte)'a', length).ToArray());
+        var table = (int)stream.Position;
+        foreach (var offset in offsets) stream.Write(BigEndian(offset, 4));
+        stream.Write(new byte[] { 0, 0, 0, 0, 0, 0, 4, 1 });
+        stream.Write(BigEndian(offsets.Count, 8));
+        stream.Write(BigEndian(0, 8));
+        stream.Write(BigEndian(table, 8));
+        return stream.ToArray();
+
+        static byte[] BigEndian(long value, int size) =>
+            Enumerable.Range(0, size)
+                .Select(index => (byte)(value >> (8 * (size - 1 - index))))
+                .ToArray();
     }
 
     private static string InventedBackup(

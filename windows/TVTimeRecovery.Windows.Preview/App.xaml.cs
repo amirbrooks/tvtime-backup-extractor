@@ -16,7 +16,7 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _window = new MainWindow();
+        _window.PreviewWhenLoaded(Environment.GetCommandLineArgs().LastOrDefault() ?? string.Empty);
         _window.Activate();
-        _window.Preview(Environment.GetCommandLineArgs().LastOrDefault() ?? string.Empty);
     }
 }

@@ -11,7 +11,8 @@ public sealed partial class MainWindow
         FavoriteFilms: 0,
         WatchDates: 8_905,
         WatchDatesWithTitles: 8_871,
-        FilesCopied: 46);
+        FilesCopied: 46,
+        SizeDifferences: 2);
 
     private static readonly BackupCandidate[] InventedBackups =
     {
@@ -27,8 +28,12 @@ public sealed partial class MainWindow
         presence,
         BackupReadiness.Ready);
 
-    internal void Preview(string screen)
+    internal void PreviewWhenLoaded(string screen) => PageScroller.Loaded += (_, _) => Preview(screen);
+
+    private void Preview(string screen)
     {
+        // Encryption is always unknown to this copy, so it stops asking.
+        Activated -= Window_Activated;
         _backups = InventedBackups;
         _selectedBackup = InventedBackups[0];
         switch (screen)
@@ -38,22 +43,31 @@ public sealed partial class MainWindow
                 Found.ShowDriveProblem(null);
                 break;
             case "progress":
-                Progress.Begin();
+                Progress.Begin(fromBackup: true);
                 Progress.Update(new RecoveryProgress(RecoveryStep.Copying, 18, 46));
-                ShowScreen(Progress, Progress.FocusFirst);
+                ShowScreen(Progress);
+                break;
+            case "progress-export":
+                Progress.Begin(fromBackup: false);
+                Progress.Update(new RecoveryProgress(RecoveryStep.Copying));
+                ShowScreen(Progress);
                 break;
             case "stop":
-                Progress.Begin();
+                Progress.Begin(fromBackup: true);
                 Progress.Update(new RecoveryProgress(RecoveryStep.Reading));
-                ShowScreen(Progress, AskToStop);
+                ShowScreen(Progress);
+                AskToStop();
                 break;
             case "result":
-                Result.Show(InventedSummary, hasPdf: true);
-                ShowScreen(Result, Result.FocusFirst);
+                Result.Show(InventedSummary, hasPdf: true, fromBackup: true);
+                ShowScreen(Result);
                 break;
             case "result-empty":
-                Result.Show(new RecoverySummary(0, 0, 0, 0, 0, 0, 0, 0, 3), hasPdf: false);
-                ShowScreen(Result, Result.FocusFirst);
+                Result.Show(
+                    new RecoverySummary(0, 0, 0, 0, 0, 0, 0, 0, 3, 0),
+                    hasPdf: false,
+                    fromBackup: true);
+                ShowScreen(Result);
                 break;
             case "failure-password":
                 ShowFailure(RecoveryFailureText.For(

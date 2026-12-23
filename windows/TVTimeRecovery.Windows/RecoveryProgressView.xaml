@@ -10,8 +10,7 @@
     <ProgressBar x:Name="StepProgress" IsIndeterminate="True"
       AutomationProperties.Name="Recovery progress" />
     <StackPanel x:Name="StepList" Spacing="10" />
-    <TextBlock x:Name="StepAnnouncement" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-      AutomationProperties.LiveSetting="Polite" />
+    <TextBlock x:Name="StepNote" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
     <Button x:Name="CancelButton" Content="Stop" Click="Cancel_Click" />
   </StackPanel>
 </UserControl>

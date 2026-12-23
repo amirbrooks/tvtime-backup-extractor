@@ -32,7 +32,8 @@ internal sealed record RecoverySummary(
     long FavoriteFilms,
     long WatchDates,
     long WatchDatesWithTitles,
-    long FilesCopied)
+    long FilesCopied,
+    long SizeDifferences)
 {
     internal bool HasRecords =>
         Shows + Episodes + FilmsWatched + FilmsSaved + FavoriteShows + FavoriteFilms + WatchDates > 0;
