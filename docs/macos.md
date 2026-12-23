@@ -9,9 +9,9 @@ for end users.
 > produced by `script/build_local_app.sh` remains ad-hoc signed for contributor use and is not a
 > substitute for the official release.
 
-The [published v0.3.1-alpha.1 prerelease](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.1)
+The [published v0.3.1-alpha.2 prerelease](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.2)
 includes signed and notarized Mac builds with the experimental Android and official-export source
-chooser. The current checkout is preparing the next alpha; v0.2.0 remains the stable release.
+chooser. v0.2.0 remains the stable release.
 
 Contributor app builds use exact CPython 3.13.12 plus a reviewed native-runtime license profile;
 the broader Python 3.10-through-3.13 range applies to the CLI, not native app packaging. See
@@ -49,7 +49,7 @@ Finder backups are normally under:
 
 Each child of that folder represents a device backup. When the parent contains exactly one valid
 completed backup, the app accepts the parent and selects that backup automatically. When several
-backups exist, open the intended child before choosing it, or in the next version choose it from the
+backups exist, open the intended child before choosing it, or in v0.3.1-alpha.2 choose it from the
 list the app shows; **Manage Backups → Show in Finder** is the safest way to identify the correct
 one. An individual backup contains regular `Manifest.plist` and `Manifest.db` files, but ordinary
 users do not need to inspect those files manually.
@@ -60,7 +60,7 @@ chosen folder.
 
 ## Test version: Android and official exports
 
-The v0.3.1-alpha.1 test version adds a source selector for a supported legacy Android backup file, an already-
+The v0.3.1-alpha.2 test version has a source selector for a supported legacy Android backup file, an already-
 preserved Android database folder, or an official TV Time ZIP/CSV export. The system picker grants
 only the selected source. The same sandboxed helper, app-managed destination, cancellation guard,
 completion marker, artifact hashes, and native output validator apply.
@@ -152,7 +152,7 @@ In the published version:
 5. Enter the encrypted-backup password in the secure field and select **Start Recovery**. The app
    rechecks local/cloud policy and directory identity immediately before it starts.
 
-The next version asks for less:
+v0.3.1-alpha.2 asks for less:
 
 1. Press **Find My TV Time Data**, then **Open** in the window your Mac shows. The app picks the newest
    backup that lists TV Time, and lets you choose another.

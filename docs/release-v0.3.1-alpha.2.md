@@ -2,16 +2,22 @@
 
 ## Current status
 
-This prerelease is not published. The candidate must pass every gate below from one clean commit
-before a tag or public asset is created. v0.2.0 remains the latest stable release, and
+This prerelease was published on 23 December 2026 as
+[v0.3.1-alpha.2](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.2), from
+commit `cc7306ee909739badc1b29fec674497e6fc8d270`. v0.2.0 remains the latest stable release, and
 v0.3.1-alpha.1 stays available as the previous alpha.
 
-This candidate exists to replace the v0.3.1-alpha.1 Windows download. That build came from commit
+The maintainer published it with gate 7 not done. No one had installed this build on a physical PC
+and run a recovery from the app window, with drive encryption on or off. The app's own recovery code
+had passed with synthetic sources on a Windows 11 PC and on the hosted runner. The release notes say
+the same. The other gates below passed before publication.
+
+This prerelease exists to replace the v0.3.1-alpha.1 Windows download. That build came from commit
 `7ffbcaf`, before the app-startup fix in pull request 20. That build also could not run a recovery
 from the app window: its helper pipes were opened in a mode they do not support, and its
 drive-encryption check needed administrator rights. No recovery routes are added.
 
-The planned artifact set contains:
+The artifact set contains:
 
 - signed, notarized, and stapled DMGs for Apple silicon and Intel Macs;
 - a downloadable Windows x64 tester bundle with a signed MSIX, public certificate, guarded install

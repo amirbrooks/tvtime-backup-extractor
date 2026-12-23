@@ -55,14 +55,16 @@ files (including your viewing history and TV Time account data), so the app asks
 before it continues.
 
 The hosted release gate builds, installs, launch-smokes, removes, and reverifies the exact package.
-That does not prove every physical device, backup schema, filesystem, or UI path. Please report
+No one has yet run a recovery with this Windows build installed on a physical PC. The app's own recovery
+code has passed with synthetic sources, on a Windows 11 PC and on the hosted runner. That does not
+prove every physical device, backup schema, filesystem, or UI path. Please report
 compatibility using synthetic steps and reference codes only.
 
 ## Mac and Python
 
 The Mac app keeps encrypted iOS recovery and adds the experimental Android and official-export
-routes. The separate Apple silicon and Intel DMGs are intended to be Developer ID signed,
-notarized, stapled, and accepted by Gatekeeper.
+routes. The separate Apple silicon and Intel DMGs are Developer ID signed, notarized, stapled,
+and accepted by Gatekeeper.
 
 The Python packages support Python 3.10 through 3.13. Full encrypted-backup recovery remains
 supported on macOS and Linux. Windows continues to support the documented existing-extraction and
