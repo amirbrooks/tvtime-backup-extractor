@@ -140,7 +140,8 @@ CI runs full invented-fixture recovery on macOS and Linux for Python 3.10 throug
 checks installation plus the supported existing-extraction analysis/report and fail-closed Windows
 handle contracts. A separate Windows job recovers invented Android and official-export sources
 through the app's own code, with the default Windows path limit. It does not cover an encrypted
-iPhone or iPad backup. Native macOS format, debug/release test, and optimized-build jobs use exact
+iPhone or iPad backup. The Windows package job also walks through the installed app's screens with
+invented backups and keeps a picture of each. Native macOS format, debug/release test, and optimized-build jobs use exact
 CPython 3.13.12 and run separately. Local gates remain required; CI is an additional check.
 
 ## Change design

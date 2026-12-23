@@ -1,0 +1,29 @@
+<UserControl
+  x:Class="TVTimeRecovery.Windows.RecoveryFailureView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Spacing="18">
+    <TextBlock x:Name="HeadingText" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
+      AutomationProperties.HeadingLevel="Level1" />
+    <TextBlock x:Name="MessageText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+    <TextBlock x:Name="ReferenceText" IsTextSelectionEnabled="True"
+      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+    <HyperlinkButton x:Name="FollowProblemLink" Content="Follow this problem on GitHub" Padding="0"
+      Visibility="Collapsed"
+      NavigateUri="https://github.com/amirbrooks/tvtime-backup-extractor/issues/8" />
+    <StackPanel x:Name="OtherBackupsPanel" Spacing="12" Visibility="Collapsed" Padding="16" CornerRadius="8" BorderThickness="1"
+      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+      <TextBlock Text="Try another backup you have"
+        Style="{StaticResource BodyStrongTextBlockStyle}" />
+      <StackPanel x:Name="OtherBackups" Spacing="12" />
+    </StackPanel>
+    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+      Text="If you ask for help, share only the reference. Never share a backup, a result, or a screenshot of one." />
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <Button x:Name="TryAgainButton" Content="Try again"
+        Style="{StaticResource AccentButtonStyle}" Click="TryAgain_Click" />
+      <Button x:Name="FailureStartAgainButton" Content="Start again" Click="StartAgain_Click" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -68,16 +68,25 @@ internal sealed class ValidatedRecoveryOutput : IDisposable
     public string OutputRoot { get; }
     public string MarkdownReport { get; }
     public string HtmlReport { get; }
+    public string? PdfReport { get; }
+    public string TrackerImport { get; }
+    public RecoverySummary Summary { get; }
 
     public ValidatedRecoveryOutput(
         string outputRoot,
         string markdownReport,
         string htmlReport,
+        string? pdfReport,
+        string trackerImport,
+        RecoverySummary summary,
         IReadOnlyList<IDisposable> leases)
     {
         OutputRoot = outputRoot;
         MarkdownReport = markdownReport;
         HtmlReport = htmlReport;
+        PdfReport = pdfReport;
+        TrackerImport = trackerImport;
+        Summary = summary;
         _leases = leases;
     }
 
@@ -129,6 +138,15 @@ internal static class PrivateRecoveryStore
         return parent;
     }
 
+    // Null when no recovery has left anything on this PC.
+    public static string? ExistingParent()
+    {
+        var parent = Path.Combine(ApplicationData.Current.LocalFolder.Path, "Private Recoveries");
+        return Directory.Exists(parent) && Directory.EnumerateDirectories(parent).Any()
+            ? parent
+            : null;
+    }
+
     public static string FreshOutput(string parent)
     {
         // Keep this name short. Recovered files sit deep below it, and Windows limits path length.
@@ -157,7 +175,7 @@ internal sealed class RecoveryCoordinator
         string backup,
         string output,
         string password,
-        Action<string> progress,
+        Action<RecoveryProgress> progress,
         CancellationToken cancellationToken)
     {
         if (sourceKind is not (
@@ -202,6 +220,7 @@ internal sealed class RecoveryCoordinator
                 "The private recovery helper stopped before it finished. Try again.",
                 RecoveryDiagnostic.LocalHelperError);
         }
+        progress(new RecoveryProgress(RecoveryStep.Verifying));
         return await Task.Run(
             () => RecoveryOutputValidator.ValidateCompletedOutput(output, cancellationToken),
             cancellationToken);
@@ -213,7 +232,7 @@ internal sealed class RecoveryCoordinator
         string output,
         string parent,
         string password,
-        Action<string> progress,
+        Action<RecoveryProgress> progress,
         CancellationToken cancellationToken)
     {
         if (password.Length == 0)
@@ -224,7 +243,7 @@ internal sealed class RecoveryCoordinator
         }
 
         RecoveryDiagnostics.Record(RecoveryDiagnostic.PreflightStarted);
-        progress("Validating the completed encrypted backup…");
+        progress(new RecoveryProgress(RecoveryStep.Checking));
         JsonElement receipt;
         await using (var preflight = NativeHelperProcess.Start(helper, parent))
         {
@@ -246,7 +265,7 @@ internal sealed class RecoveryCoordinator
         RecoveryDiagnostics.Record(RecoveryDiagnostic.PreflightCompleted);
 
         RecoveryDiagnostics.Record(RecoveryDiagnostic.RecoveryStarted);
-        progress("Unlocking and recovering the encrypted backup…");
+        progress(new RecoveryProgress(RecoveryStep.Copying));
         await using var recovery = NativeHelperProcess.Start(helper, parent);
         var recoveryPayload = EncryptedIosPayload(
             backup, output, recovery.DestinationIdentity, receipt);
@@ -298,7 +317,7 @@ internal sealed class RecoveryCoordinator
         string output,
         string parent,
         string sourcePassword,
-        Action<string> progress,
+        Action<RecoveryProgress> progress,
         CancellationToken cancellationToken)
     {
         if (sourceKind is not (
@@ -309,7 +328,7 @@ internal sealed class RecoveryCoordinator
                 RecoveryDiagnostic.BackupRejected);
         }
         RecoveryDiagnostics.Record(RecoveryDiagnostic.RecoveryStarted);
-        progress("Validating and recovering the selected private source…");
+        progress(new RecoveryProgress(RecoveryStep.Checking));
         await using var acquisition = NativeHelperProcess.Start(helper, parent);
         var hasSecret = sourceKind == "tvtime_official_export" && sourcePassword.Length > 0;
         var payload = new Dictionary<string, object?>
@@ -339,7 +358,7 @@ internal sealed class RecoveryCoordinator
 
     private static async Task<JsonElement> ReadToCompletionAsync(
         NativeHelperProcess helper,
-        Action<string> progress,
+        Action<RecoveryProgress> progress,
         CancellationToken cancellationToken)
     {
         using var cancellationRegistration = cancellationToken.Register(
@@ -360,14 +379,11 @@ internal sealed class RecoveryCoordinator
                 var type = root.GetProperty("type").GetString();
                 if (type == "progress")
                 {
-                    var stage = root.GetProperty("payload").GetProperty("stage").GetString();
-                    progress(stage switch
-                    {
-                        "extraction" => "Copying selected TV Time files…",
-                        "analysis" => "Recovering readable history tables…",
-                        "report" => "Building private offline reports…",
-                        _ => "Validating private recovery state…",
-                    });
+                    var update = root.GetProperty("payload");
+                    progress(new RecoveryProgress(
+                        RecoveryProgress.StepFor(update.GetProperty("stage").GetString()),
+                        OptionalCount(update, "current"),
+                        OptionalCount(update, "total")));
                 }
                 else if (type == "completed")
                 {
@@ -391,6 +407,12 @@ internal sealed class RecoveryCoordinator
             "The private helper ended before recovery completed.",
             RecoveryDiagnostic.LocalHelperError);
     }
+
+    private static long? OptionalCount(JsonElement update, string name) =>
+        update.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number &&
+        value.TryGetInt64(out var count) && count >= 0
+            ? count
+            : null;
 
     internal static RecoveryUserException SafeFailure(string? code)
     {
