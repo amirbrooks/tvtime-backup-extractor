@@ -2,6 +2,19 @@
 
 All notable changes are documented here. The project follows semantic versioning.
 
+## Next - Unreleased
+
+- Redrew the Windows app around getting your shows back: one button to start, one screen for the
+  backup and its password, plain progress steps, and a result that opens with your counts.
+- The Windows app now finds iPhone and iPad backups by itself, in the folders Apple Devices and
+  iTunes use. It starts with the newest one that lists TV Time and lets you pick another, even when
+  the first can't be used.
+- Added help in the Windows app for no backup, a deleted app, and a forgotten backup password.
+- Added buttons in the Windows app that open the PDF, show the file made for another tracker, and
+  open earlier recoveries.
+- Added a hosted check that walks through every Windows screen with invented backups and keeps a
+  picture of each.
+
 ## 0.3.1-alpha.2 - Unreleased
 
 This candidate replaces the v0.3.1-alpha.1 Windows download, which could close as it opened and could

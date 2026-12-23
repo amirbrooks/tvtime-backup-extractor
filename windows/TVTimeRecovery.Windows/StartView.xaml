@@ -1,0 +1,52 @@
+<UserControl
+  x:Class="TVTimeRecovery.Windows.StartView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Spacing="24">
+    <InfoBar x:Name="DriveNotice" IsOpen="False" IsClosable="False" Severity="Warning">
+      <InfoBar.ActionButton>
+        <Button Content="Check again" Click="CheckDrive_Click" />
+      </InfoBar.ActionButton>
+    </InfoBar>
+    <StackPanel Spacing="12">
+      <TextBlock Text="Get your TV Time data back" TextAlignment="Center" TextWrapping="Wrap"
+        Style="{StaticResource TitleLargeTextBlockStyle}"
+        AutomationProperties.HeadingLevel="Level1" />
+      <TextBlock TextWrapping="Wrap" TextAlignment="Center" MaxWidth="480"
+        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+        Text="TV Time has closed. If you ever backed up your iPhone or iPad to this PC, your shows may still be in that backup." />
+    </StackPanel>
+    <StackPanel Spacing="10">
+      <Button x:Name="FindButton" Content="Find my TV Time data" HorizontalAlignment="Center"
+        MinWidth="260" Padding="24,12" FontSize="16" Style="{StaticResource AccentButtonStyle}"
+        Click="Find_Click" />
+      <TextBlock TextWrapping="Wrap" TextAlignment="Center"
+        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+        Text="It looks in the two folders where Apple's Windows apps keep backups. It only reads them." />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+      <Button x:Name="NoBackupButton" Content="I don't have a backup" Click="NoBackup_Click" />
+      <Button x:Name="DeletedAppButton" Content="I deleted TV Time" Click="DeletedApp_Click" />
+    </StackPanel>
+    <Expander x:Name="OtherSources" Header="I have a TV Time export or Android files"
+      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+      <StackPanel Spacing="8">
+        <Button x:Name="ExportButton" Content="A TV Time export (ZIP or CSV)"
+          Tag="tvtime_official_export" HorizontalAlignment="Stretch" Click="OtherSource_Click" />
+        <Button x:Name="AndroidBackupButton" Content="An Android backup file"
+          Tag="android_legacy_backup" HorizontalAlignment="Stretch" Click="OtherSource_Click" />
+        <Button x:Name="AndroidDatabaseButton" Content="A saved copy of the Android database"
+          Tag="android_preserved_snapshot" HorizontalAlignment="Stretch" Click="OtherSource_Click" />
+      </StackPanel>
+    </Expander>
+    <StackPanel Spacing="6" HorizontalAlignment="Center">
+      <HyperlinkButton x:Name="EarlierButton" Content="Show earlier recoveries"
+        HorizontalAlignment="Center" Click="Earlier_Click" />
+      <TextBlock x:Name="EarlierNote" Text="There are no earlier recoveries to open on this PC."
+        HorizontalAlignment="Center" Visibility="Collapsed"
+        AutomationProperties.LiveSetting="Polite" />
+      <TextBlock Text="Nothing leaves this PC" HorizontalAlignment="Center"
+        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

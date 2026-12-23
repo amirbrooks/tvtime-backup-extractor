@@ -42,8 +42,9 @@ metadata before enumeration; regular-file source opens use the operating system'
 Copy an owner-controlled source to a private local NTFS folder first; do not weaken or bypass these
 checks.
 
-After validation, the result screen can open the canonical Markdown report, open the offline HTML
-report, or show the private output folder. Opening a report can add its filename to browser/viewer
+After validation, the result screen can open the offline HTML report, the PDF if one was made, or the
+canonical Markdown report. It can also show the file made for another tracker, or the private output
+folder. The app checks the whole result again before each of these. Opening a report can add its filename to browser/viewer
 history or Windows Recent Items. The app does not persist the selected source or completed-output
 path for a later session, and it never silently deletes incomplete or completed recovery output.
 Windows can remove packaged local data during uninstall, so copy any reports you want to keep before
@@ -91,9 +92,21 @@ reference codes.
 
 ## iOS source
 
-The source chooser accepts a completed encrypted iOS backup folder on Windows 11 x64. Disconnect
-the phone after Apple Devices or iTunes finishes the backup, select the individual backup folder,
-confirm sensitive output, and enter the local-backup password only in the native password field.
+The app reads a completed encrypted iOS backup on Windows 11 x64. Disconnect the phone after Apple
+Devices or iTunes finishes the backup.
+
+**Find my TV Time data** looks in the two folders where Apple's Windows apps keep backups:
+
+- `%USERPROFILE%\Apple\MobileSync\Backup` for Apple Devices, and for iTunes from the Microsoft Store
+- `%APPDATA%\Apple Computer\MobileSync\Backup` for iTunes from Apple's own site
+
+It reads each backup's own description to show the device name, the date, and whether TV Time was
+installed. The app starts with the newest backup that lists TV Time. That list is only a hint, so
+every backup it finds can still be chosen under **Not the right one?** To use a backup kept somewhere
+else, choose **Look in another folder**.
+
+Enter the local-backup password only in the app's password field, confirm that the results are
+sensitive, then choose **Get my shows back**.
 
 This route remains experimental. Never use real titles, history, identifiers, paths, or recovered
 output in public evidence.

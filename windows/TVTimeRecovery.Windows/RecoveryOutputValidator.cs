@@ -84,6 +84,9 @@ internal static partial class RecoveryOutputValidator
                 output,
                 validatedArtifacts.MarkdownReport,
                 validatedArtifacts.HtmlReport,
+                validatedArtifacts.PdfReport,
+                validatedArtifacts.TrackerImport,
+                state.Summary,
                 leases);
         }
         catch

@@ -1,0 +1,58 @@
+<UserControl
+  x:Class="TVTimeRecovery.Windows.FoundBackupView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Spacing="20">
+    <TextBlock x:Name="HeadingText" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
+      AutomationProperties.HeadingLevel="Level1" />
+    <InfoBar x:Name="DriveNotice" IsOpen="False" IsClosable="False" Severity="Warning" />
+    <StackPanel Spacing="2" Padding="16" CornerRadius="8" BorderThickness="1"
+      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+      <TextBlock x:Name="SelectedName" TextWrapping="Wrap"
+        Style="{StaticResource BodyStrongTextBlockStyle}" />
+      <TextBlock x:Name="SelectedDetail" TextWrapping="Wrap"
+        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+    </StackPanel>
+    <StackPanel x:Name="UnreadableNote" Spacing="8" Visibility="Collapsed">
+      <TextBlock TextWrapping="Wrap"
+        Text="This app only reads finished, encrypted backups. If TV Time is still on your phone, make a new one. Otherwise, try another backup below." />
+      <Button Content="Show me how to make one" Click="MakeBackup_Click" />
+    </StackPanel>
+    <StackPanel x:Name="UnlockPanel" Spacing="20">
+      <StackPanel Spacing="8">
+        <PasswordBox x:Name="BackupPassword" Header="Password for this backup"
+          IsPasswordRevealButtonEnabled="False" PasswordChanged="Input_Changed"
+          KeyDown="BackupPassword_KeyDown" />
+        <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Text="You chose it when you turned on encrypted backups. It may not be your iPhone passcode. It isn't saved." />
+        <HyperlinkButton x:Name="ForgottenButton" Content="I don't remember it" Padding="0"
+          Click="Forgotten_Click" />
+      </StackPanel>
+      <CheckBox x:Name="SensitiveConfirmation" Checked="Input_Changed" Unchecked="Input_Changed">
+        <TextBlock TextWrapping="Wrap"
+          Text="I understand that anyone who can use this Windows account can read the recovered files." />
+      </CheckBox>
+      <Button x:Name="RecoverButton" Content="Get my shows back" MinWidth="220" Padding="24,12"
+        FontSize="16" IsEnabled="False" Style="{StaticResource AccentButtonStyle}"
+        Click="Recover_Click" />
+    </StackPanel>
+    <Expander x:Name="OtherBackupsExpander" Header="Not the right one?"
+      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+      <StackPanel Spacing="12">
+        <StackPanel x:Name="OtherBackups" Spacing="12" />
+        <Button x:Name="LookInFolderButton" Content="Look in another folder"
+          Click="LookInFolder_Click" />
+      </StackPanel>
+    </Expander>
+    <Expander Header="What happens to your files" HorizontalAlignment="Stretch"
+      HorizontalContentAlignment="Stretch">
+      <StackPanel Spacing="8">
+        <TextBlock TextWrapping="Wrap" Text="• The backup is only read. The app checks that it's finished and encrypted before it recovers anything." />
+        <TextBlock TextWrapping="Wrap" Text="• Results stay in this app's private folder on this PC. If you uninstall the app, Windows can remove them, so copy what you want to keep." />
+        <TextBlock TextWrapping="Wrap" Text="• An iPhone or iPad backup needs Windows 11, and drive encryption has to be on." />
+      </StackPanel>
+    </Expander>
+    <Button x:Name="FoundBackButton" Content="Back" Click="Back_Click" />
+  </StackPanel>
+</UserControl>

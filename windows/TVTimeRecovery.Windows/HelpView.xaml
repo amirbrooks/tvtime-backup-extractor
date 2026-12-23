@@ -1,0 +1,66 @@
+<UserControl
+  x:Class="TVTimeRecovery.Windows.HelpView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Spacing="18">
+    <StackPanel x:Name="NoBackupHelp" Spacing="14" Visibility="Collapsed">
+      <TextBlock Text="No TV Time backup found yet" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
+        AutomationProperties.HeadingLevel="Level1" />
+      <TextBlock x:Name="SearchedNote" TextWrapping="Wrap" />
+      <TextBlock TextWrapping="Wrap" Text="Is TV Time still on your iPhone or iPad?" />
+      <StackPanel Spacing="8" Padding="16" CornerRadius="8" BorderThickness="1"
+        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+        <TextBlock Text="Yes, it's still there" Style="{StaticResource BodyStrongTextBlockStyle}" />
+        <TextBlock TextWrapping="Wrap" Text="Good. Don't delete it. Make a backup now:" />
+        <TextBlock TextWrapping="Wrap" Text="1. Connect the phone to this PC with a cable, and open Apple Devices or iTunes." />
+        <TextBlock TextWrapping="Wrap" Text="2. Choose your phone, then choose to back up everything to this computer." />
+        <TextBlock TextWrapping="Wrap" Text="3. Turn on Encrypt local backup, and write the password down." />
+        <TextBlock TextWrapping="Wrap" Text="4. Press Back Up Now. When it finishes, disconnect the phone." />
+      </StackPanel>
+      <StackPanel Spacing="8" Padding="16" CornerRadius="8" BorderThickness="1"
+        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+        <TextBlock Text="No, I deleted it" Style="{StaticResource BodyStrongTextBlockStyle}" />
+        <TextBlock TextWrapping="Wrap" Text="An older backup may still have it." />
+        <Button Content="Where to look" Click="WhereToLook_Click" />
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel x:Name="DeletedAppHelp" Spacing="14" Visibility="Collapsed">
+      <TextBlock Text="If you've deleted TV Time" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
+        AutomationProperties.HeadingLevel="Level1" />
+      <TextBlock TextWrapping="Wrap" Text="A new backup won't have it. These might:" />
+      <TextBlock TextWrapping="Wrap" Text="• Any computer you've backed this phone up to, even years ago." />
+      <TextBlock TextWrapping="Wrap" Text="• An old iPhone or iPad that still has TV Time on it." />
+      <TextBlock TextWrapping="Wrap" Text="• Your email or Downloads, if you asked TV Time for your data before it closed." />
+      <StackPanel Spacing="8" Padding="16" CornerRadius="8" BorderThickness="1"
+        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+        <TextBlock Text="iCloud backups" Style="{StaticResource BodyStrongTextBlockStyle}" />
+        <TextBlock TextWrapping="Wrap" Text="This app can't open those. It needs a backup kept on a computer." />
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel x:Name="PasswordHelp" Spacing="14" Visibility="Collapsed">
+      <TextBlock Text="Forgotten the backup password?" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
+        AutomationProperties.HeadingLevel="Level1" />
+      <TextBlock TextWrapping="Wrap" Text="Without it, nobody can open that backup. Try these in order:" />
+      <TextBlock TextWrapping="Wrap" Text="1. Try passwords you used when you got the phone. You can try as often as you like." />
+      <TextBlock TextWrapping="Wrap" Text="2. Use another backup, if you have one whose password you know." />
+      <StackPanel Spacing="8" Padding="16" CornerRadius="8" BorderThickness="1"
+        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+        <TextBlock Text="Is TV Time still on the phone?" Style="{StaticResource BodyStrongTextBlockStyle}" />
+        <TextBlock TextWrapping="Wrap" Text="Then you can start fresh. On the phone, open Settings, General, Transfer or Reset, Reset, then Reset All Settings. Your apps and photos stay, but settings such as wallpaper, Wi-Fi passwords, and Home Screen layout go back to how they were at first, and Apple Pay cards are removed. Then make a new encrypted backup." />
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <Button x:Name="HelpBackButton" Content="Back" Click="Back_Click" />
+      <Button x:Name="LookInFolderButton" Content="Look in a folder" Click="LookInFolder_Click" />
+      <Button x:Name="LookAgainButton" Content="Look again" Style="{StaticResource AccentButtonStyle}"
+        Click="LookAgain_Click" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

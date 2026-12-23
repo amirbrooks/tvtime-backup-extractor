@@ -1,6 +1,6 @@
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Windowing;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.System;
@@ -8,32 +8,186 @@ using WinRT.Interop;
 
 namespace TVTimeRecovery.Windows;
 
+// Moves between the screens and runs the recovery. Each screen only shows what it's given.
 public sealed partial class MainWindow : Window
 {
-    private string? _backupPath;
-    private string _sourceKind = "ios_encrypted_backup";
+    private const string EncryptedBackup = "ios_encrypted_backup";
+
+    private readonly UIElement[] _screens;
+    private IReadOnlyList<BackupCandidate> _backups = Array.Empty<BackupCandidate>();
+    private BackupCandidate? _selectedBackup;
+    private string _sourceKind = EncryptedBackup;
     private CancellationTokenSource? _cancellation;
     private Task? _activeRecovery;
     private ValidatedRecoveryOutput? _completedOutput;
+    private ContentDialog? _stopQuestion;
     private bool _closePending;
     private bool _allowClose;
 
     public MainWindow()
     {
         InitializeComponent();
-        SourceKind.SelectedIndex = 0;
+        _screens = new UIElement[] { Start, Help, Found, Source, Progress, Result, Failure };
+        ConnectScreens();
         AppWindow.Closing += Window_Closing;
+        // People leave to turn encryption on, so look again whenever they come back.
+        Activated += (_, args) =>
+        {
+            if (args.WindowActivationState != WindowActivationState.Deactivated) ShowDriveProblem();
+        };
         ShowDriveProblem();
+    }
+
+    private void ConnectScreens()
+    {
+        Start.FindRequested += FindBackups;
+        Start.HelpRequested += topic => ShowHelp(topic);
+        Start.OtherSourceRequested += ShowSource;
+        Start.EarlierRequested += OpenEarlierRecoveries;
+        Start.DriveCheckRequested += () => ShowDriveProblem();
+
+        Help.BackRequested += LeaveHelp;
+        Help.LookAgainRequested += FindBackups;
+        Help.LookInFolderRequested += LookInFolder;
+        Help.WhereToLookRequested += () => ShowHelp(HelpTopic.DeletedApp);
+
+        Found.RecoverRequested += RecoverBackup;
+        Found.BackupChosen += ShowBackup;
+        Found.LookInFolderRequested += LookInFolder;
+        Found.ForgottenRequested += () => ShowHelp(HelpTopic.ForgottenPassword);
+        Found.MakeBackupRequested += () => ShowHelp(HelpTopic.NoBackup);
+        Found.BackRequested += ShowStart;
+
+        Source.ChooseRequested += ChooseSource;
+        Source.RecoverRequested += (path, password) => StartRecovery(_sourceKind, path, password);
+        Source.BackRequested += ShowStart;
+
+        Progress.CancelRequested += AskToStop;
+
+        Result.HtmlRequested += () => OpenReport(output => output.HtmlReport);
+        Result.PdfRequested += () => OpenReport(output => output.PdfReport);
+        Result.MarkdownRequested += () => OpenReport(output => output.MarkdownReport);
+        Result.TrackerRequested += () => RevealOutput(output => output.TrackerImport);
+        Result.RevealRequested += () => RevealOutput(_ => null);
+        Result.StartAgainRequested += ShowStart;
+
+        Failure.TryAgainRequested += TryAgain;
+        Failure.StartAgainRequested += ShowStart;
+        Failure.BackupChosen += ShowBackup;
     }
 
     // Say this before anyone picks a backup or types a password, not after.
     private bool ShowDriveProblem()
     {
-        if (PrivateRecoveryStore.DriveProblem() is not { } problem) return false;
-        StatusBar.Severity = InfoBarSeverity.Warning;
-        StatusBar.Title = "Turn on drive encryption first";
-        StatusBar.Message = $"{problem} Reference: destination_unencrypted";
-        return true;
+        var problem = PrivateRecoveryStore.DriveProblem();
+        Start.ShowDriveProblem(problem);
+        Found.ShowDriveProblem(problem);
+        Source.ShowDriveProblem(problem);
+        return problem is not null;
+    }
+
+    private void ShowScreen(UIElement screen, Action focus)
+    {
+        // A password never waits on a screen that nobody is looking at.
+        Found.Clear();
+        Source.Clear();
+        foreach (var other in _screens)
+            other.Visibility = ReferenceEquals(other, screen)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        PageScroller.ChangeView(null, 0, null, disableAnimation: true);
+        // A control can take focus only once its screen has been laid out.
+        DispatcherQueue.TryEnqueue(() => focus());
+    }
+
+    private void ShowStart()
+    {
+        ClearCompletedOutput();
+        _selectedBackup = null;
+        ShowDriveProblem();
+        ShowScreen(Start, Start.FocusFirst);
+    }
+
+    private void ShowHelp(HelpTopic topic, string? searched = null)
+    {
+        Help.Show(topic, searched);
+        ShowScreen(Help, Help.FocusFirst);
+    }
+
+    // The password help is only reached from a backup, so it goes back to that backup.
+    private void LeaveHelp()
+    {
+        if (_selectedBackup is { } backup) ShowBackup(backup);
+        else ShowStart();
+    }
+
+    private async void FindBackups()
+    {
+        var backups = await FindAsync(BackupCatalog.UsualFolders());
+        _backups = backups;
+        if (backups.Count > 0)
+        {
+            ShowBackup(backups[0]);
+            return;
+        }
+        _selectedBackup = null;
+        ShowHelp(
+            HelpTopic.NoBackup,
+            "The app looked in the two folders where Apple's Windows apps keep backups. If yours is somewhere else, choose Look in a folder.");
+    }
+
+    private async void LookInFolder()
+    {
+        var picker = new FolderPicker();
+        picker.FileTypeFilter.Add("*");
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+        if (await picker.PickSingleFolderAsync() is not { } folder) return;
+        // People often pick a folder one or two levels above the backups.
+        var backups = await FindAsync(new[]
+        {
+            folder.Path,
+            Path.Combine(folder.Path, "Backup"),
+            Path.Combine(folder.Path, "MobileSync", "Backup"),
+        });
+        if (backups.Count == 0)
+        {
+            _selectedBackup = null;
+            ShowHelp(
+                HelpTopic.NoBackup,
+                "That folder doesn't hold an iPhone or iPad backup. A backup is a folder with a file named Manifest.db inside.");
+            return;
+        }
+        _backups = backups
+            .Concat(_backups.Where(known => backups.All(backup => !SameBackup(backup, known))))
+            .ToArray();
+        ShowBackup(backups[0]);
+    }
+
+    private static Task<IReadOnlyList<BackupCandidate>> FindAsync(IEnumerable<string> folders) =>
+        Task.Run(() => BackupCatalog.Find(folders));
+
+    private static bool SameBackup(BackupCandidate first, BackupCandidate second) =>
+        string.Equals(first.Path, second.Path, StringComparison.OrdinalIgnoreCase);
+
+    private void ShowBackup(BackupCandidate backup)
+    {
+        _sourceKind = EncryptedBackup;
+        _selectedBackup = backup;
+        Found.Show(backup, OtherBackups(backup));
+        ShowDriveProblem();
+        ShowScreen(Found, Found.FocusFirst);
+    }
+
+    private BackupCandidate[] OtherBackups(BackupCandidate chosen) =>
+        _backups.Where(backup => !SameBackup(backup, chosen)).ToArray();
+
+    private void ShowSource(string kind)
+    {
+        _sourceKind = kind;
+        _selectedBackup = null;
+        Source.Show(kind);
+        ShowDriveProblem();
+        ShowScreen(Source, Source.FocusFirst);
     }
 
     private async void Window_Closing(AppWindow sender, AppWindowClosingEventArgs args)
@@ -61,74 +215,38 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void SelectBackup_Click(object sender, RoutedEventArgs e)
+    private async void ChooseSource()
     {
-        IStorageItem? selectedItem;
-        if (_sourceKind is "ios_encrypted_backup" or "android_preserved_snapshot")
+        IStorageItem? chosen;
+        if (_sourceKind == "android_preserved_snapshot")
         {
             var picker = new FolderPicker();
             picker.FileTypeFilter.Add("*");
             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
-            selectedItem = await picker.PickSingleFolderAsync();
+            chosen = await picker.PickSingleFolderAsync();
         }
         else
         {
             var picker = new FileOpenPicker();
             picker.FileTypeFilter.Add("*");
             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
-            selectedItem = await picker.PickSingleFileAsync();
+            chosen = await picker.PickSingleFileAsync();
         }
-        if (selectedItem is null) return;
-        _backupPath = selectedItem.Path;
-        SelectionStatus.Text = "Private local source selected";
-        RecoverButton.IsEnabled = true;
-        if (ShowDriveProblem()) return;
-        StatusBar.Severity = InfoBarSeverity.Informational;
-        StatusBar.Title = "Source selected";
-        StatusBar.Message = "The app will validate the selected source before accepting any completed report.";
+        if (chosen is not null) Source.SetSource(chosen.Path);
     }
 
-    private void SourceKind_Changed(object sender, SelectionChangedEventArgs e)
+    private void RecoverBackup(string password)
     {
-        if (SourceKind.SelectedItem is not ComboBoxItem item || item.Tag is not string kind) return;
-        _sourceKind = kind;
-        _backupPath = null;
-        ClearCompletedOutput();
-        ResultActions.Visibility = Visibility.Collapsed;
-        SelectionStatus.Text = "No source selected";
-        RecoverButton.IsEnabled = false;
-        SelectBackupButton.Content = kind switch
-        {
-            "ios_encrypted_backup" => "Select encrypted iOS backup folder",
-            "android_preserved_snapshot" => "Select preserved Android database folder",
-            "android_legacy_backup" => "Select Android backup file",
-            _ => "Select official TV Time export",
-        };
-        BackupPassword.Header = kind == "ios_encrypted_backup"
-            ? "Encrypted local-backup password"
-            : "Export password (only if the ZIP is encrypted)";
-        BackupPassword.IsEnabled = kind is "ios_encrypted_backup" or "tvtime_official_export";
-        BackupPassword.Password = string.Empty;
+        if (_selectedBackup is { } backup) StartRecovery(EncryptedBackup, backup.Path, password);
     }
 
-    private async void Recover_Click(object sender, RoutedEventArgs e)
+    private async void StartRecovery(string sourceKind, string sourcePath, string password)
     {
-        var backupPath = _backupPath;
-        if (backupPath is null ||
-            SensitiveConfirmation.IsChecked != true ||
-            (_sourceKind == "ios_encrypted_backup" && BackupPassword.Password.Length == 0))
-        {
-            StatusBar.Severity = InfoBarSeverity.Warning;
-            StatusBar.Title = "Confirmation required";
-            StatusBar.Message = "Complete the required source password and sensitive-output confirmation.";
-            return;
-        }
-
         if (_activeRecovery is not null || ShowDriveProblem()) return;
-        var sourceKind = _sourceKind;
-        var password = BackupPassword.Password;
-        BackupPassword.Password = string.Empty;
-        var activeRecovery = RunRecoveryAsync(sourceKind, backupPath, password);
+        ClearCompletedOutput();
+        Progress.Begin();
+        ShowScreen(Progress, Progress.FocusFirst);
+        var activeRecovery = RunRecoveryAsync(sourceKind, sourcePath, password);
         _activeRecovery = activeRecovery;
         try
         {
@@ -140,71 +258,87 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task RunRecoveryAsync(string sourceKind, string backupPath, string password)
+    private async Task RunRecoveryAsync(string sourceKind, string sourcePath, string password)
     {
-        RecoverButton.IsEnabled = false;
-        SelectBackupButton.IsEnabled = false;
-        CancelButton.IsEnabled = true;
-        ClearCompletedOutput();
-        ResultActions.Visibility = Visibility.Collapsed;
         _cancellation = new CancellationTokenSource();
         try
         {
             var outputParent = PrivateRecoveryStore.RequireEncryptedParent();
             var output = PrivateRecoveryStore.FreshOutput(outputParent);
             var recovery = new RecoveryCoordinator();
-            _completedOutput = await recovery.RecoverAsync(
+            var completed = await recovery.RecoverAsync(
                 sourceKind,
-                backupPath,
+                sourcePath,
                 output,
                 password,
-                progress => DispatcherQueue.TryEnqueue(() =>
-                {
-                    StatusBar.Severity = InfoBarSeverity.Informational;
-                    StatusBar.Title = "Recovery in progress";
-                    StatusBar.Message = progress;
-                }),
+                progress => DispatcherQueue.TryEnqueue(() => Progress.Update(progress)),
                 _cancellation.Token);
-            ResultActions.Visibility = Visibility.Visible;
-            StatusBar.Severity = InfoBarSeverity.Success;
-            StatusBar.Title = "Recovery complete";
-            StatusBar.Message = "The private Markdown and offline HTML reports are ready in app-managed storage.";
+            _completedOutput = completed;
+            Result.Show(completed.Summary, completed.PdfReport is not null);
+            ShowScreen(Result, Result.FocusFirst);
             RecoveryDiagnostics.Record(RecoveryDiagnostic.RecoveryCompleted);
         }
         catch (OperationCanceledException)
         {
-            StatusBar.Severity = InfoBarSeverity.Warning;
-            StatusBar.Title = "Recovery cancelled";
-            StatusBar.Message = "Incomplete output was preserved. Start again with a fresh private folder.";
+            ShowFailure(RecoveryFailureText.Cancelled);
             RecoveryDiagnostics.Record(RecoveryDiagnostic.RecoveryCancelled);
         }
         catch (RecoveryUserException error)
         {
-            StatusBar.Severity = InfoBarSeverity.Error;
-            StatusBar.Title = "Recovery stopped safely";
-            StatusBar.Message = $"{error.SafeMessage} Reference: {error.ReferenceCode}";
+            ShowFailure(RecoveryFailureText.For(error));
             RecoveryDiagnostics.Record(error.Diagnostic);
         }
         catch
         {
-            StatusBar.Severity = InfoBarSeverity.Error;
-            StatusBar.Title = "Recovery stopped safely";
-            StatusBar.Message = "No completed report was accepted. The app only reads your source and doesn't intentionally change it. Reference: unrecognized_failure";
+            ShowFailure(RecoveryFailureText.Unrecognized);
             RecoveryDiagnostics.Record(RecoveryDiagnostic.UnrecognizedFailure);
         }
         finally
         {
+            _stopQuestion?.Hide();
             _cancellation?.Dispose();
             _cancellation = null;
-            CancelButton.IsEnabled = false;
-            SelectBackupButton.IsEnabled = true;
-            RecoverButton.IsEnabled = _backupPath is not null;
         }
     }
 
-    private void Cancel_Click(object sender, RoutedEventArgs e)
+    private void ShowFailure(RecoveryFailureText failure)
     {
-        _cancellation?.Cancel();
+        var others = _selectedBackup is { } backup && failure.AnotherBackupMayHelp
+            ? OtherBackups(backup).Where(other => other.CanBeRead).ToArray()
+            : Array.Empty<BackupCandidate>();
+        Failure.Show(failure, others);
+        ShowScreen(Failure, Failure.FocusFirst);
+    }
+
+    private void TryAgain()
+    {
+        if (_selectedBackup is { } backup) ShowBackup(backup);
+        else ShowSource(_sourceKind);
+    }
+
+    private async void AskToStop()
+    {
+        if (_stopQuestion is not null) return;
+        _stopQuestion = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Stop getting your shows back?",
+            Content = "Your backup stays as it is. Next time, the app starts from the beginning.",
+            PrimaryButtonText = "Stop",
+            CloseButtonText = "Keep going",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        try
+        {
+            if (await _stopQuestion.ShowAsync() != ContentDialogResult.Primary) return;
+            if (_cancellation is not { } cancellation) return;
+            Progress.ShowStopping();
+            cancellation.Cancel();
+        }
+        finally
+        {
+            _stopQuestion = null;
+        }
     }
 
     private void ClearCompletedOutput()
@@ -213,66 +347,70 @@ public sealed partial class MainWindow : Window
         _completedOutput = null;
     }
 
-    private async void OpenMarkdown_Click(object sender, RoutedEventArgs e)
-    {
-        if (_completedOutput is null) return;
-        await LaunchValidatedOutputAsync(output => output.MarkdownReport);
-    }
-
-    private async void OpenHtml_Click(object sender, RoutedEventArgs e)
-    {
-        if (_completedOutput is null) return;
-        await LaunchValidatedOutputAsync(output => output.HtmlReport);
-    }
-
-    private async void RevealOutput_Click(object sender, RoutedEventArgs e)
+    private async void OpenReport(Func<ValidatedRecoveryOutput, string?> report)
     {
         if (_completedOutput is null) return;
         try
         {
             using var validated = RecoveryOutputValidator.ValidateCompletedOutput(
                 _completedOutput.OutputRoot);
-            var folder = await StorageFolder.GetFolderFromPathAsync(validated.OutputRoot);
-            if (!await Launcher.LaunchFolderAsync(folder)) throw new InvalidOperationException();
+            await LaunchPrivateFileAsync(report(validated) ?? throw new InvalidOperationException());
         }
         catch
         {
-            ShowOpenFailure();
+            Result.ShowOpenProblem();
         }
     }
 
-    private async Task LaunchValidatedOutputAsync(Func<ValidatedRecoveryOutput, string> selectedPath)
+    // Opens the folder that holds a file, with the file selected, or the whole recovery.
+    private async void RevealOutput(Func<ValidatedRecoveryOutput, string?> selected)
     {
         if (_completedOutput is null) return;
         try
         {
             using var validated = RecoveryOutputValidator.ValidateCompletedOutput(
                 _completedOutput.OutputRoot);
-            await LaunchPrivateFileAsync(selectedPath(validated));
+            var options = new FolderLauncherOptions();
+            var folder = validated.OutputRoot;
+            if (selected(validated) is { } path)
+            {
+                folder = Path.GetDirectoryName(path) ?? throw new InvalidOperationException();
+                options.ItemsToSelect.Add(await StorageFile.GetFileFromPathAsync(path));
+            }
+            await LaunchPrivateFolderAsync(folder, options);
         }
         catch
         {
-            ShowOpenFailure();
+            Result.ShowOpenProblem();
         }
     }
 
-    private async Task LaunchPrivateFileAsync(string path)
+    private async void OpenEarlierRecoveries()
     {
         try
         {
-            var file = await StorageFile.GetFileFromPathAsync(path);
-            if (!await Launcher.LaunchFileAsync(file)) throw new InvalidOperationException();
+            if (PrivateRecoveryStore.ExistingParent() is { } parent)
+            {
+                await LaunchPrivateFolderAsync(parent, new FolderLauncherOptions());
+                return;
+            }
         }
         catch
         {
-            throw new InvalidOperationException();
+            // The same short note covers a folder that isn't there and one Windows won't open.
         }
+        Start.ShowNoEarlierRecoveries();
     }
 
-    private void ShowOpenFailure()
+    private static async Task LaunchPrivateFileAsync(string path)
     {
-        StatusBar.Severity = InfoBarSeverity.Warning;
-        StatusBar.Title = "Private report retained";
-        StatusBar.Message = "Windows could not open the validated private result. The recovery was not deleted.";
+        var file = await StorageFile.GetFileFromPathAsync(path);
+        if (!await Launcher.LaunchFileAsync(file)) throw new InvalidOperationException();
+    }
+
+    private static async Task LaunchPrivateFolderAsync(string path, FolderLauncherOptions options)
+    {
+        var folder = await StorageFolder.GetFolderFromPathAsync(path);
+        if (!await Launcher.LaunchFolderAsync(folder, options)) throw new InvalidOperationException();
     }
 }

@@ -1,0 +1,17 @@
+<UserControl
+  x:Class="TVTimeRecovery.Windows.RecoveryProgressView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Spacing="22">
+    <TextBlock Text="Getting your shows back" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
+      AutomationProperties.HeadingLevel="Level1" />
+    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+      Text="Leave this window open and keep the PC awake. Nothing in your backup changes." />
+    <ProgressBar x:Name="StepProgress" IsIndeterminate="True"
+      AutomationProperties.Name="Recovery progress" />
+    <StackPanel x:Name="StepList" Spacing="10" />
+    <TextBlock x:Name="StepAnnouncement" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+      AutomationProperties.LiveSetting="Polite" />
+    <Button x:Name="CancelButton" Content="Stop" Click="Cancel_Click" />
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,104 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+
+namespace TVTimeRecovery.Windows;
+
+public sealed partial class RecoveryResultView : UserControl
+{
+    internal event Action? HtmlRequested;
+    internal event Action? PdfRequested;
+    internal event Action? MarkdownRequested;
+    internal event Action? TrackerRequested;
+    internal event Action? RevealRequested;
+    internal event Action? StartAgainRequested;
+
+    public RecoveryResultView()
+    {
+        InitializeComponent();
+    }
+
+    internal void Show(RecoverySummary summary, bool hasPdf)
+    {
+        OpenProblem.IsOpen = false;
+        HeadingText.Text = summary.HasRecords
+            ? "Your TV Time history is back"
+            : "We couldn't find any TV Time shows";
+        EmptyNote.Visibility = Shown(!summary.HasRecords);
+        MainActions.Visibility = Shown(summary.HasRecords);
+        OpenPdfButton.Visibility = Shown(hasPdf);
+        PdfOmitted.Visibility = Shown(!hasPdf);
+
+        Counts.Children.Clear();
+        AddCount(summary.Shows, "show records");
+        AddCount(summary.Episodes, "episodes found");
+        AddCount(summary.FilmsWatched, "films watched");
+        AddCount(summary.FilmsSaved, "films saved");
+        AddCount(summary.WatchDates, "watch dates");
+
+        CountDetails.Children.Clear();
+        AddDetail("Show records", summary.Shows);
+        AddDetail("Episodes found", summary.Episodes);
+        AddDetail("Films watched", summary.FilmsWatched);
+        AddDetail("Films saved", summary.FilmsSaved);
+        AddDetail("Favorite shows", summary.FavoriteShows);
+        AddDetail("Favorite films", summary.FavoriteFilms);
+        AddDetail("Watch dates", summary.WatchDates);
+        AddDetail("Watch dates matched to a title", summary.WatchDatesWithTitles);
+        AddDetail("TV Time files copied", summary.FilesCopied);
+        CountDetails.Children.Add(new TextBlock
+        {
+            Text = "The app checked every file it made against its size and fingerprint before it showed this screen.",
+            TextWrapping = TextWrapping.Wrap,
+        });
+    }
+
+    internal void ShowOpenProblem() => OpenProblem.IsOpen = true;
+
+    internal void FocusFirst()
+    {
+        if (MainActions.Visibility == Visibility.Visible)
+            OpenHtmlButton.Focus(FocusState.Programmatic);
+        else StartAgainButton.Focus(FocusState.Programmatic);
+    }
+
+    private static Visibility Shown(bool value) =>
+        value ? Visibility.Visible : Visibility.Collapsed;
+
+    // A zero is left out here. Every count, zero or not, is in the details below.
+    private void AddCount(long value, string label)
+    {
+        if (value == 0) return;
+        var number = new TextBlock
+        {
+            Text = value.ToString("N0"),
+            FontSize = 30,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+        };
+        var caption = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap };
+        var card = new StackPanel { Padding = new Thickness(0, 0, 12, 12) };
+        card.Children.Add(number);
+        card.Children.Add(caption);
+        AutomationProperties.SetName(card, $"{number.Text} {label}");
+        Counts.Children.Add(card);
+    }
+
+    private void AddDetail(string label, long value) =>
+        CountDetails.Children.Add(new TextBlock
+        {
+            Text = $"{label}: {value:N0}",
+            TextWrapping = TextWrapping.Wrap,
+        });
+
+    private void OpenHtml_Click(object sender, RoutedEventArgs e) => HtmlRequested?.Invoke();
+
+    private void OpenPdf_Click(object sender, RoutedEventArgs e) => PdfRequested?.Invoke();
+
+    private void OpenMarkdown_Click(object sender, RoutedEventArgs e) => MarkdownRequested?.Invoke();
+
+    private void Tracker_Click(object sender, RoutedEventArgs e) => TrackerRequested?.Invoke();
+
+    private void Reveal_Click(object sender, RoutedEventArgs e) => RevealRequested?.Invoke();
+
+    private void StartAgain_Click(object sender, RoutedEventArgs e) => StartAgainRequested?.Invoke();
+}

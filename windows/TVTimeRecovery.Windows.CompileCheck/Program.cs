@@ -7,6 +7,13 @@ namespace TVTimeRecovery.Windows;
 internal static class CompileCheckProgram
 {
     private static readonly UTF8Encoding Utf8WithoutBom = new(false, true);
+
+    private const string BinaryInformation =
+        "YnBsaXN0MDDUAQIDBAUGCQpbRGV2aWNlIE5hbWVfEBZJbnN0YWxsZWQgQXBwbGljYXRpb25zXxAQ" +
+        "TGFzdCBCYWNrdXAgRGF0ZV1VbnJlYWQgbnVtYmVybxATAFMAeQBuAHQAaABlAHQAaQBjACAAVADp" +
+        "AGwA6QBwAGgAbwBuAGWiBwhXYXBwLm9uZV8QF2NvbS50b3plbGFicy50dnNob3d0aW1lM0HHg7aS" +
+        "gAAAEAcIER02SVeAg4ulrgAAAAAAAAEBAAAAAAAAAAsAAAAAAAAAAAAAAAAAAACw";
+
     public static async Task<int> Main(string[] arguments)
     {
         if (arguments is ["recover", var helper, var fixtures])
@@ -14,17 +21,22 @@ internal static class CompileCheckProgram
         if (arguments.Length != 0) return 2;
         RequireFailureMessages();
         RequireDriveProtectionRules();
+        RequireProgressAndFailureWords();
         var temporaryRoot = Path.Combine(
             Path.GetTempPath(), $"tvtime-windows-validator-{Guid.NewGuid():N}");
         Directory.CreateDirectory(temporaryRoot);
         try
         {
             RequireArtifactContractLimits();
+            RequireBackupCatalog(temporaryRoot);
             var output = CreateValidOutput(temporaryRoot);
             using (var accepted = RecoveryOutputValidator.ValidateCompletedOutput(output))
             {
                 Require(File.Exists(accepted.MarkdownReport));
                 Require(File.Exists(accepted.HtmlReport));
+                Require(File.Exists(accepted.TrackerImport));
+                Require(accepted.PdfReport is null);
+                Require(!accepted.Summary.HasRecords && accepted.Summary.FilesCopied == 1);
             }
             var legacyOutput = CreateValidOutput(temporaryRoot, useLegacyInventoryPath: true);
             using (var accepted = RecoveryOutputValidator.ValidateCompletedOutput(legacyOutput))
@@ -127,11 +139,16 @@ internal static class CompileCheckProgram
         })
         {
             var output = PrivateRecoveryStore.FreshOutput(fixtures);
+            var steps = new HashSet<RecoveryStep>();
             using var accepted = await recovery.RecoverAsync(
                 kind, Path.Combine(fixtures, "sources", name), output, string.Empty,
-                static _ => { }, CancellationToken.None);
+                update => steps.Add(update.Step), CancellationToken.None);
             Require(File.Exists(accepted.MarkdownReport));
             Require(File.Exists(accepted.HtmlReport));
+            Require(File.Exists(accepted.TrackerImport));
+            Require(accepted.PdfReport is null || File.Exists(accepted.PdfReport));
+            Require(accepted.Summary.HasRecords);
+            Require(steps.Contains(RecoveryStep.Reading) && steps.Contains(RecoveryStep.Verifying));
             Console.WriteLine($"Windows app recovery completed: {kind}");
         }
 
@@ -198,6 +215,111 @@ internal static class CompileCheckProgram
             RecoveryCoordinator.SafeFailure("synthetic-private-value").ReferenceCode ==
             "unrecognized_failure");
     }
+
+    private static void RequireProgressAndFailureWords()
+    {
+        foreach (var (stage, step) in new[]
+        {
+            ("extraction", RecoveryStep.Copying),
+            ("analysis", RecoveryStep.Reading),
+            ("report", RecoveryStep.Building),
+            ("complete", RecoveryStep.Verifying),
+            ("synthetic-new-stage", RecoveryStep.Checking),
+        })
+            Require(RecoveryProgress.StepFor(stage) == step);
+
+        var password = RecoveryFailureText.For(
+            RecoveryCoordinator.SafeFailure("backup_password_rejected"));
+        Require(password.Title == "That password didn't open it" && password.AnotherBackupMayHelp);
+        var space = RecoveryFailureText.For(RecoveryCoordinator.SafeFailure("insufficient_space"));
+        Require(!space.AnotherBackupMayHelp);
+        Require(RecoveryFailureText.Cancelled.ReferenceCode == "cancelled");
+        Require(RecoveryFailureText.Unrecognized.ReferenceCode == "unrecognized_failure");
+    }
+
+    // Invented backups in both property list formats, as the find button would meet them.
+    private static void RequireBackupCatalog(string temporaryRoot)
+    {
+        const string tvTime = "com.tozelabs.tvshowtime";
+        var folder = Path.Combine(temporaryRoot, "backups");
+        var older = InventedBackup(
+            folder, "older", "Synthetic Phone", "2026-01-02T03:04:05Z", new[] { "app.one", tvTime });
+        InventedBackup(
+            folder, "newer-without", "Synthetic Tablet", "2026-05-02T03:04:05Z", new[] { "app.one" });
+        InventedBackup(
+            folder, "unencrypted", "Synthetic Phone", "2026-06-02T03:04:05Z", new[] { tvTime },
+            encrypted: false);
+        InventedBackup(
+            folder, "unfinished", "Synthetic Phone", "2026-06-03T03:04:05Z", new[] { tvTime },
+            state: "new");
+        var damaged = InventedBackup(
+            folder, "damaged", "Synthetic Phone", "2026-07-02T03:04:05Z", new[] { tvTime });
+        File.WriteAllText(Path.Combine(damaged, "Info.plist"), "<plist><dict><key>", Utf8WithoutBom);
+        Directory.CreateDirectory(Path.Combine(folder, "not-a-backup"));
+
+        var found = BackupCatalog.Find(new[] { folder, folder, Path.Combine(folder, "missing") });
+        Require(found.Count == 5);
+        Require(found[0].Path == older && found[0].Name == "Synthetic Phone");
+        Require(found[0].TVTime == TVTimePresence.Listed);
+        Require(found[0].Readiness == BackupReadiness.Ready);
+        Require(found[0].BackedUpAt == new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero));
+        // A damaged list hides nothing. It only means the app can't say what is inside.
+        Require(found[1].Path == damaged && found[1].TVTime == TVTimePresence.Unknown);
+        Require(found[1].DeviceName is null && found[1].CanBeRead);
+        Require(found[2].TVTime == TVTimePresence.NotListed);
+        Require(found[3].Readiness == BackupReadiness.Unfinished && !found[3].CanBeRead);
+        Require(found[4].Readiness == BackupReadiness.NotEncrypted && !found[4].CanBeRead);
+
+        // A person can also open the backup itself.
+        Require(BackupCatalog.Find(new[] { older }).Single().Path == older);
+
+        // The same values in the binary format, as Python's plistlib writes them.
+        File.WriteAllBytes(
+            Path.Combine(older, "Info.plist"), Convert.FromBase64String(BinaryInformation));
+        var binary = BackupCatalog.Find(new[] { older }).Single();
+        Require(binary.Name == "Synthetic Téléphone" && binary.TVTime == TVTimePresence.Listed);
+        Require(binary.BackedUpAt == new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero));
+        Require(BackupCatalog.UsualFolders().Count == 2);
+        Console.WriteLine("Windows backup list: 5 invented backups found and put in order");
+    }
+
+    private static string InventedBackup(
+        string folder,
+        string name,
+        string device,
+        string date,
+        string[] applications,
+        bool encrypted = true,
+        string state = "finished")
+    {
+        var backup = Path.Combine(folder, name);
+        Directory.CreateDirectory(backup);
+        var listed = string.Concat(applications.Select(value => $"<string>{value}</string>"));
+        WritePropertyList(
+            Path.Combine(backup, "Info.plist"),
+            "<key>Applications</key><dict><key>app.one</key><dict><key>Device Name</key>" +
+            "<string>Nested value</string></dict></dict>" +
+            $"<key>Device Name</key><string>{device}</string>" +
+            $"<key>Installed Applications</key><array>{listed}</array>" +
+            $"<key>Last Backup Date</key><date>{date}</date>");
+        WritePropertyList(
+            Path.Combine(backup, "Manifest.plist"),
+            $"<key>IsEncrypted</key><{(encrypted ? "true" : "false")}/>");
+        WritePropertyList(
+            Path.Combine(backup, "Status.plist"),
+            $"<key>SnapshotState</key><string>{state}</string>");
+        File.WriteAllText(Path.Combine(backup, "Manifest.db"), "synthetic", Utf8WithoutBom);
+        return backup;
+    }
+
+    private static void WritePropertyList(string path, string entries) =>
+        File.WriteAllText(
+            path,
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" " +
+            "\"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n" +
+            $"<plist version=\"1.0\">\n<dict>\n{entries}\n</dict>\n</plist>\n",
+            Utf8WithoutBom);
 
     private static void RequireDriveProtectionRules()
     {
