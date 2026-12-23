@@ -21,11 +21,11 @@ Not sure which one you have? Open the Apple menu, choose **About This Mac**, and
 [check the download against its checksums](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.2.0).
 
 **Moving to another tracker?** The test version,
-[v0.3.1-alpha.1](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.1), also saves a file made for Suite TV's import page. Use its
+[v0.3.1-alpha.2](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.2), also saves a file made for Suite TV's import page. Use its
 Mac download.
 
-**On Windows or Linux?** The Windows app is still a test version, and its current download has faults
-that stop it working. The [Windows guide](docs/windows.md) says what to expect. Linux has the
+**On Windows or Linux?** The Windows app is still a test version. The
+[Windows guide](docs/windows.md) says what to expect and how to install it. Linux has the
 [command line](docs/command-line.md).
 
 ## Get your shows back

@@ -2,9 +2,9 @@
 
 All notable changes are documented here. The project follows semantic versioning.
 
-## 0.3.1-alpha.2 - Unreleased
+## 0.3.1-alpha.2 - 2026-12-23
 
-This candidate replaces the v0.3.1-alpha.1 Windows download, which could close as it opened and could
+This prerelease replaces the v0.3.1-alpha.1 Windows download, which could close as it opened and could
 not run a recovery from the app window, and simplifies both the Mac and Windows apps around getting
 your shows back. It adds no new recovery routes. Windows, Android, and official-export recovery
 remain experimental.

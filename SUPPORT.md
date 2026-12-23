@@ -10,7 +10,7 @@ packages. Download only from the official release, verify `SHA256SUMS`, and do n
 bypassing Gatekeeper for an unofficial or locally shared app.
 
 The Windows/Android expansion is in the
-[v0.3.1-alpha.1 prerelease](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.1).
+[v0.3.1-alpha.2 prerelease](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.2).
 Its Windows x64 tester bundle remains experimental. Do not attach its MSIX,
 backups, database snapshots, exports, recovered output, screenshots, or device identifiers to
 public support requests.
