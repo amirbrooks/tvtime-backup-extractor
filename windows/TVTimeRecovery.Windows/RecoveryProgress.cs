@@ -33,7 +33,8 @@ internal sealed record RecoverySummary(
     long WatchDates,
     long WatchDatesWithTitles,
     long FilesCopied,
-    long SizeDifferences)
+    long SizeDifferences,
+    string ParserStatus = "recognized")
 {
     internal bool HasRecords =>
         Shows + Episodes + FilmsWatched + FilmsSaved + FavoriteShows + FavoriteFilms + WatchDates > 0;

@@ -39,6 +39,19 @@ public sealed partial class RecoveryResultView : UserControl, IScreen
                 ? "Keep your backup in case a newer version can read more from it."
                 : "Keep your original files until you've checked the reports.");
         SizeDifferences.IsOpen = summary.SizeDifferences > 0;
+        (AccountNotice.Title, AccountNotice.Message, AccountNotice.IsOpen) =
+            summary.ParserStatus switch
+            {
+                "account_pages_unconfirmed" => (
+                    "Check that this history is yours",
+                    "TV Time's main database held no history, so these counts come from saved pages for one account. Open the report to make sure the titles are yours before importing them into another tracker.",
+                    true),
+                "account_pages_skipped" => (
+                    "Some saved pages were left out",
+                    "The backup held personal pages that couldn't be matched to your account, so none of them were used. Some of your own history may be missing.",
+                    true),
+                _ => (string.Empty, string.Empty, false),
+            };
         MainActions.Visibility = Shown(summary.HasRecords);
         OpenPdfButton.Visibility = Shown(hasPdf);
         PdfOmitted.Visibility = Shown(!hasPdf);

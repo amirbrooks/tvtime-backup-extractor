@@ -182,6 +182,21 @@ class LegacyURLCacheAnalysisTests(unittest.TestCase):
                 (own, None),
             ),
             (
+                "boundary timezone offset does not crash",
+                [
+                    tracking(
+                        friend,
+                        seen("boundary-low", "0001-01-01T00:00:00+02:00"),
+                    ),
+                    tracking(
+                        friend,
+                        seen("boundary-high", "9999-12-31T23:00:00-02:00"),
+                    ),
+                ],
+                database,
+                (None, ACCOUNT_PAGES_SKIPPED),
+            ),
+            (
                 "unrelated user endpoint ignored",
                 [
                     LegacyCacheArchive(

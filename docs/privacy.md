@@ -16,7 +16,8 @@ substitutes for FileVault or other whole-disk encryption.
   backup.
 - On Windows, turn on BitLocker or Windows device encryption for the app-container volume if you can.
   The app lets you continue without it after a warning, but someone with access to the drive could
-  then read your report. The app's private storage and ACLs do not replace disk encryption.
+  then read your recovered files, including your viewing history and TV Time account data. The app's
+  private storage and ACLs do not replace disk encryption.
 - Enable FileVault when whole-disk protection is required. The native app does not claim that its
   sandbox or owner-only permissions encrypt recovered reports.
 - Disable custom software that uploads the app's container or revealed recovery folder.

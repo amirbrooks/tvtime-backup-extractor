@@ -102,6 +102,7 @@ public sealed partial class RecoveryResultView
     private readonly TextBlock HeadingText = new();
     private readonly TextBlock EmptyNote = new();
     private readonly VariableSizedWrapGrid Counts = new();
+    private readonly InfoBar AccountNotice = new();
     private readonly StackPanel MainActions = new();
     private readonly Button OpenHtmlButton = new();
     private readonly InfoBar OpenProblem = new();

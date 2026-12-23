@@ -148,12 +148,12 @@ def _normalized_personal_time(value: object) -> str | None:
     normalized = f"{raw[:-1]}+00:00" if raw.endswith(("Z", "z")) else raw
     try:
         parsed = datetime.fromisoformat(normalized)
-    except ValueError:
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone(timezone.utc)
+        else:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+    except (ValueError, OverflowError):
         return None
-    if parsed.tzinfo is not None:
-        parsed = parsed.astimezone(timezone.utc)
-    else:
-        parsed = parsed.replace(tzinfo=timezone.utc)
     # Midnight marks a date without a time, and sentinel dates <= 1970 do not prove ownership.
     if parsed.year <= 1970 or (parsed.hour == 0 and parsed.minute == 0 and parsed.second == 0):
         return None

@@ -555,6 +555,20 @@ struct RecoveryResultView: View {
           .foregroundStyle(.secondary)
         }
 
+        if let notice = accountNotice {
+          VStack(alignment: .leading, spacing: 6) {
+            Label(notice.title, systemImage: "exclamationmark.triangle.fill")
+              .font(.headline)
+            Text(notice.message)
+              .font(.callout)
+              .foregroundStyle(.secondary)
+          }
+          .padding(14)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+          .accessibilityElement(children: .combine)
+        }
+
         if summary.analysis.hasRecoveredRecords {
           VStack(alignment: .leading, spacing: 10) {
             ViewThatFits(in: .horizontal) {
@@ -623,6 +637,28 @@ struct RecoveryResultView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .alert(item: $presentedError) { error in
       Alert(title: Text("Output unavailable"), message: Text(error.message))
+    }
+  }
+
+  private var accountNotice: (title: String, message: String)? {
+    switch summary.analysis.parserStatus {
+    case "account_pages_unconfirmed":
+      (
+        title: "Check that this history is yours",
+        message:
+          "TV Time's main database held no history, so these counts come from saved pages for one "
+          + "account. Open the report to make sure the titles are yours before importing them into "
+          + "another tracker."
+      )
+    case "account_pages_skipped":
+      (
+        title: "Some saved pages were left out",
+        message:
+          "The backup held personal pages that couldn't be matched to your account, so none of "
+          + "them were used. Some of your own history may be missing."
+      )
+    default:
+      nil
     }
   }
 

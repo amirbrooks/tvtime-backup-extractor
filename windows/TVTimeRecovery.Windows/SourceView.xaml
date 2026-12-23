@@ -20,9 +20,9 @@
     </CheckBox>
     <CheckBox x:Name="UnprotectedDriveConfirmation" Visibility="Collapsed"
       Checked="Input_Changed" Unchecked="Input_Changed"
-      AutomationProperties.Name="This PC's drive isn't confirmed as encrypted. I understand that someone with access to the drive could read my report.">
+      AutomationProperties.Name="This PC's drive isn't confirmed as encrypted. I understand that someone with access to the drive could read my recovered files, including my viewing history and TV Time account data.">
       <TextBlock TextWrapping="Wrap"
-        Text="This PC's drive isn't confirmed as encrypted. I understand that someone with access to the drive could read my report." />
+        Text="This PC's drive isn't confirmed as encrypted. I understand that someone with access to the drive could read my recovered files, including my viewing history and TV Time account data." />
     </CheckBox>
     <Button x:Name="RecoverButton" Content="Get my shows back" MinWidth="220" Padding="24,12"
       FontSize="16" IsEnabled="False" Style="{StaticResource AccentButtonStyle}"

@@ -37,6 +37,7 @@ internal static class CompileCheckProgram
                 Require(File.Exists(accepted.TrackerImport));
                 Require(accepted.PdfReport is null);
                 Require(!accepted.Summary.HasRecords && accepted.Summary.FilesCopied == 1);
+                Require(accepted.Summary.ParserStatus == "empty");
             }
             var legacyOutput = CreateValidOutput(temporaryRoot, useLegacyInventoryPath: true);
             using (var accepted = RecoveryOutputValidator.ValidateCompletedOutput(legacyOutput))

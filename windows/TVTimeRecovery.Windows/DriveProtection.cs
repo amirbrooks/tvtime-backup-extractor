@@ -63,13 +63,13 @@ internal static class DriveProtection
         {
             DriveProtectionState.On => null,
             DriveProtectionState.Off =>
-                $"Someone with access to this drive could read your report. Turn on device encryption or BitLocker in Windows Settings, or choose to continue without it {where}.",
+                $"Someone with access to this drive could read your recovered files, including your viewing history and TV Time account data. Turn on device encryption or BitLocker in Windows Settings, or choose to continue without it {where}.",
             DriveProtectionState.Encrypting =>
-                $"Windows is still encrypting this PC's drive, so someone with access to the drive could read your report. Let it finish, or choose to continue now {where}.",
+                $"Windows is still encrypting this PC's drive, so someone with access to the drive could read your recovered files, including your viewing history and TV Time account data. Let it finish, or choose to continue now {where}.",
             DriveProtectionState.Suspended =>
-                $"Someone with access to this drive could read your report while encryption is paused. Resume BitLocker protection, or choose to continue without it {where}.",
+                $"Someone with access to this drive could read your recovered files, including your viewing history and TV Time account data, while encryption is paused. Resume BitLocker protection, or choose to continue without it {where}.",
             _ =>
-                $"Windows couldn't confirm that this PC's drive is encrypted. If it isn't, someone with access to the drive could read your report. Check device encryption or BitLocker in Windows Settings, or choose to continue {where}.",
+                $"Windows couldn't confirm that this PC's drive is encrypted. If it isn't, someone with access to the drive could read your recovered files, including your viewing history and TV Time account data. Check device encryption or BitLocker in Windows Settings, or choose to continue {where}.",
         };
     }
 
