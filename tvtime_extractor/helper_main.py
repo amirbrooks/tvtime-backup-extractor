@@ -70,16 +70,16 @@ SAFE_ERROR_MESSAGES = {
         "device, and try again."
     ),
     ErrorCode.APP_DATA_MISSING: (
-        "The selected backup does not contain the required TV Time app data. Choose a newer "
-        "completed backup made after TV Time stored data on the device."
+        "The selected backup does not contain the required TV Time app data. Choose a completed "
+        "backup made while TV Time was still on the device."
     ),
     ErrorCode.SOURCE_CHANGED: (
         "The source backup changed during recovery. Preserve the incomplete output and retry from "
         "a completed, disconnected backup."
     ),
     ErrorCode.UNSUPPORTED_SCHEMA: (
-        "The recovered TV Time cache uses a schema this release cannot interpret safely. Preserve "
-        "the private extraction and check for a newer release."
+        "This version cannot read this TV Time data yet. Keep your backup and check for a newer "
+        "release."
     ),
     ErrorCode.UNSUPPORTED_SCHEMA_ERROR_REPLIES: (
         "The TV Time data in this source holds only error replies from the TV Time service, not a "

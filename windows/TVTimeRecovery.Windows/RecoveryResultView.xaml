@@ -14,15 +14,15 @@
       <Button x:Name="TrackerButton" Content="Show the file for another tracker"
         Click="Tracker_Click" />
       <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-        Text="The tracker file is made for Suite TV's import page. It holds your shows, films, and favorites, and marks as watched only what was saved as watched. Anyone who has the file can read it." />
+        Text="The tracker file is made for Suite TV's import page. It holds your shows, films, and favorites, and marks only confirmed watches as watched. Anyone who has the file can read it." />
     </StackPanel>
     <InfoBar x:Name="OpenProblem" IsOpen="False" Severity="Warning" Title="That didn't open"
       Message="Windows couldn't open the result. Your recovery is still there." />
     <InfoBar x:Name="SizeDifferences" IsOpen="False" IsClosable="False" Severity="Warning"
       Title="Some files had a different size than expected"
       Message="Every file was still copied. The reports list them under Copy-size differences." />
-    <TextBlock TextWrapping="Wrap"
-      Text="Keep the original until you've checked that your shows look right." />
+    <TextBlock x:Name="KeepOriginalNote" TextWrapping="Wrap"
+      Text="Keep your backup until you've checked that your shows look right." />
     <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
       Text="Opening a report can add its filename to browser or viewer history and Windows Recent Items. Keep the reports out of OneDrive and other synced folders." />
     <Expander Header="All the reports" HorizontalAlignment="Stretch"

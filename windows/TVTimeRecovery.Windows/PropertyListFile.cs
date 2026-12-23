@@ -83,10 +83,13 @@ internal static class PropertyListFile
             case "string":
                 return reader.ReadElementContentAsString();
             case "date":
-                return DateTimeOffset.Parse(
+                return DateTimeOffset.TryParse(
                     reader.ReadElementContentAsString(),
                     CultureInfo.InvariantCulture,
-                    DateTimeStyles.AssumeUniversal);
+                    DateTimeStyles.AssumeUniversal,
+                    out var parsedDate)
+                    ? parsedDate
+                    : null;
             case "array":
                 return ReadXmlStrings(reader);
             default:
@@ -163,7 +166,15 @@ internal static class PropertyListFile
                     return count == 9;
                 case 0x3:
                     var seconds = BinaryPrimitives.ReadDoubleBigEndian(Bytes(start, 8));
-                    return Epoch.AddSeconds(seconds);
+                    if (!double.IsFinite(seconds)) return null;
+                    try
+                    {
+                        return Epoch.AddSeconds(seconds);
+                    }
+                    catch (ArgumentOutOfRangeException)
+                    {
+                        return null;
+                    }
                 case 0x5 or 0x6:
                     return Text(reference);
                 case 0xA:
@@ -204,9 +215,12 @@ internal static class PropertyListFile
             var start = position + 1;
             if (count == 0xF && (kind is 0x4 or 0x5 or 0x6 or 0xA or 0xD))
             {
-                var size = 1 << (Bytes(start, 1)[0] & 0xF);
+                var lengthMarker = Bytes(start, 1)[0];
+                if ((lengthMarker >> 4) != 0x1) throw new InvalidDataException();
+                var size = 1 << (lengthMarker & 0xF);
                 if (size > 8) throw new InvalidDataException();
                 count = checked((int)Number(start + 1, size));
+                if (count < 0) throw new InvalidDataException();
                 start += 1 + size;
             }
             if ((kind is 0xA or 0xD) && count > MaximumEntries) throw new InvalidDataException();
@@ -217,9 +231,10 @@ internal static class PropertyListFile
 
         private long Number(long position, int size)
         {
-            long value = 0;
-            foreach (var part in Bytes(position, size)) value = checked((value << 8) | part);
-            return value;
+            ulong value = 0;
+            foreach (var part in Bytes(position, size)) value = (value << 8) | part;
+            if (value > long.MaxValue) throw new InvalidDataException();
+            return (long)value;
         }
 
         private ReadOnlySpan<byte> Bytes(long position, int count)

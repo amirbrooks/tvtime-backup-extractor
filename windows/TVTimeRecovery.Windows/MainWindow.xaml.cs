@@ -133,7 +133,7 @@ public sealed partial class MainWindow : Window
     private async void FindBackups()
     {
         var folders = BackupCatalog.UsualFolders();
-        var problem = await SearchAsync(folders);
+        var problem = await SearchAsync(folders, replace: true);
         if (_activeRecovery is not null) return;
         if (_backups.Count > 0)
         {
@@ -153,10 +153,19 @@ public sealed partial class MainWindow : Window
 
     private async void LookInFolder()
     {
-        var picker = new FolderPicker();
-        picker.FileTypeFilter.Add("*");
-        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
-        if (await picker.PickSingleFolderAsync() is not { } folder) return;
+        StorageFolder? folder;
+        try
+        {
+            var picker = new FolderPicker();
+            picker.FileTypeFilter.Add("*");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            folder = await picker.PickSingleFolderAsync();
+        }
+        catch
+        {
+            return;
+        }
+        if (folder is null || string.IsNullOrWhiteSpace(folder.Path)) return;
         var known = _backups;
         // People often pick a folder one or two levels above the backups.
         var problem = await SearchAsync(new[]
@@ -187,7 +196,8 @@ public sealed partial class MainWindow : Window
 
     // Puts what it finds ahead of the backups already known. The screen waits, so nobody can start
     // a recovery that the end of a slow search would then replace.
-    private async Task<FolderProblem> SearchAsync(IReadOnlyList<string> folders)
+    private async Task<FolderProblem> SearchAsync(
+        IReadOnlyList<string> folders, bool replace = false)
     {
         foreach (var screen in _screens) screen.IsEnabled = false;
         Searching.Visibility = Visibility.Visible;
@@ -197,11 +207,15 @@ public sealed partial class MainWindow : Window
             var (merged, problem) = await Task.Run(() =>
             {
                 var found = BackupCatalog.Find(folders);
-                return found.Count == 0
-                    ? (known, BackupCatalog.ProblemWith(folders))
-                    : (found.Concat(known.Where(old =>
-                        found.All(backup => !SameBackup(backup, old)))).ToArray(),
-                        FolderProblem.None);
+                if (found.Count == 0)
+                    return (replace ? Array.Empty<BackupCandidate>() : known,
+                        BackupCatalog.ProblemWith(folders));
+                if (replace) return (found, FolderProblem.None);
+                var existingKnown = known.Where(old =>
+                    Directory.Exists(old.Path) &&
+                    found.All(backup => !SameBackup(backup, old)));
+                return ((IReadOnlyList<BackupCandidate>)found.Concat(existingKnown).ToArray(),
+                    FolderProblem.None);
             });
             _backups = merged;
             return problem;
@@ -265,21 +279,29 @@ public sealed partial class MainWindow : Window
     private async void ChooseSource()
     {
         IStorageItem? chosen;
-        if (_sourceKind == "android_preserved_snapshot")
+        try
         {
-            var picker = new FolderPicker();
-            picker.FileTypeFilter.Add("*");
-            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
-            chosen = await picker.PickSingleFolderAsync();
+            if (_sourceKind == "android_preserved_snapshot")
+            {
+                var picker = new FolderPicker();
+                picker.FileTypeFilter.Add("*");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                chosen = await picker.PickSingleFolderAsync();
+            }
+            else
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add("*");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                chosen = await picker.PickSingleFileAsync();
+            }
         }
-        else
+        catch
         {
-            var picker = new FileOpenPicker();
-            picker.FileTypeFilter.Add("*");
-            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
-            chosen = await picker.PickSingleFileAsync();
+            return;
         }
-        if (chosen is not null) Source.SetSource(chosen.Path);
+        if (chosen is not null && !string.IsNullOrWhiteSpace(chosen.Path))
+            Source.SetSource(chosen.Path);
     }
 
     private void RecoverBackup(string password, bool acceptedUnprotectedDrive)
@@ -324,7 +346,10 @@ public sealed partial class MainWindow : Window
                 sourcePath,
                 output,
                 password,
-                progress => DispatcherQueue.TryEnqueue(() => Progress.Update(progress)),
+                progress => DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (Progress.Visibility == Visibility.Visible) Progress.Update(progress);
+                }),
                 _cancellation.Token);
             _completedOutput = completed;
             Result.Show(
@@ -368,7 +393,9 @@ public sealed partial class MainWindow : Window
 
     private void TryAgain()
     {
-        // The choice and the ticks stay. Only the password has to be typed again.
+        ShowDriveState();
+        Found.ResetUnprotectedDriveConsent();
+        Source.ResetUnprotectedDriveConsent();
         if (_sourceKind == EncryptedBackup) ShowScreen(Found);
         else ShowScreen(Source);
     }
@@ -380,7 +407,9 @@ public sealed partial class MainWindow : Window
         {
             XamlRoot = Content.XamlRoot,
             Title = "Stop getting your shows back?",
-            Content = "Your backup stays as it is. Next time, the app starts from the beginning.",
+            Content = _sourceKind == EncryptedBackup
+                ? "Your backup stays as it is. Next time, the app starts from the beginning."
+                : "Your original files stay as they are. Next time, the app starts from the beginning.",
             PrimaryButtonText = "Stop",
             CloseButtonText = "Keep going",
             DefaultButton = ContentDialogButton.Close,
@@ -406,11 +435,12 @@ public sealed partial class MainWindow : Window
 
     private async void OpenReport(Func<ValidatedRecoveryOutput, string?> report)
     {
-        if (_completedOutput is null) return;
+        if (_completedOutput is not { } completed) return;
+        var root = completed.OutputRoot;
         try
         {
-            using var validated = RecoveryOutputValidator.ValidateCompletedOutput(
-                _completedOutput.OutputRoot);
+            using var validated = await Task.Run(
+                () => RecoveryOutputValidator.ValidateCompletedOutput(root));
             await LaunchPrivateFileAsync(report(validated) ?? throw new InvalidOperationException());
         }
         catch
@@ -422,11 +452,12 @@ public sealed partial class MainWindow : Window
     // Opens the folder that holds a file, with the file selected, or the whole recovery.
     private async void RevealOutput(Func<ValidatedRecoveryOutput, string?> selected)
     {
-        if (_completedOutput is null) return;
+        if (_completedOutput is not { } completed) return;
+        var root = completed.OutputRoot;
         try
         {
-            using var validated = RecoveryOutputValidator.ValidateCompletedOutput(
-                _completedOutput.OutputRoot);
+            using var validated = await Task.Run(
+                () => RecoveryOutputValidator.ValidateCompletedOutput(root));
             var options = new FolderLauncherOptions();
             var folder = validated.OutputRoot;
             if (selected(validated) is { } path)

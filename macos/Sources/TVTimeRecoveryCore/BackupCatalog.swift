@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// One finished backup inside the folder that a person chose.
@@ -55,6 +56,9 @@ public enum BackupCatalog {
   /// Returns the chosen folder when it is a backup, or the backups directly inside it, best first.
   public static func backups(at chosen: URL) throws -> [BackupCandidate] {
     let folder = chosen.standardizedFileURL
+    guard isOrdinaryDirectory(folder) else {
+      return []
+    }
     if isBackup(folder) {
       return [candidate(at: folder)]
     }
@@ -102,7 +106,7 @@ public enum BackupCatalog {
       return .notEncrypted
     }
     let state = propertyList(named: "Status.plist", in: url)?["SnapshotState"] as? String
-    if let state, state.trimmingCharacters(in: .whitespaces).lowercased() != "finished" {
+    if let state, state.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != "finished" {
       return .unfinished
     }
     return encrypted == nil || state == nil ? .unknown : .ready
@@ -146,24 +150,68 @@ public enum BackupCatalog {
 
   private static func propertyList(named name: String, in backup: URL) -> [String: Any]? {
     let file = backup.appendingPathComponent(name, isDirectory: false)
-    guard
-      isRegularFile(file),
-      let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-      size <= maximumInfoBytes,
-      let payload = try? Data(contentsOf: file)
-    else {
+    guard let payload = readBoundedRegularFile(file, maximumBytes: maximumInfoBytes) else {
       return nil
     }
     let value = try? PropertyListSerialization.propertyList(from: payload, format: nil)
     return value as? [String: Any]
   }
 
-  private static func isBackup(_ url: URL) -> Bool {
+  private static func readBoundedRegularFile(_ url: URL, maximumBytes: Int) -> Data? {
+    let descriptor = url.withUnsafeFileSystemRepresentation { path -> Int32 in
+      guard let path else { return -1 }
+      return Darwin.open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+    }
+    guard descriptor >= 0 else {
+      return nil
+    }
+    defer { Darwin.close(descriptor) }
+    var fileStat = stat()
+    guard Darwin.fstat(descriptor, &fileStat) == 0 else {
+      return nil
+    }
+    guard (fileStat.st_mode & S_IFMT) == S_IFREG else {
+      return nil
+    }
+    guard fileStat.st_size > 0, fileStat.st_size <= Int64(maximumBytes) else {
+      return nil
+    }
+    var payload = Data()
+    payload.reserveCapacity(Int(fileStat.st_size))
+    var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+    while true {
+      let count = buffer.withUnsafeMutableBytes { pointer -> Int in
+        guard let base = pointer.baseAddress else { return -1 }
+        return Darwin.read(descriptor, base, pointer.count)
+      }
+      if count < 0 {
+        if errno == EINTR {
+          continue
+        }
+        return nil
+      }
+      if count == 0 {
+        break
+      }
+      if payload.count + count > maximumBytes {
+        return nil
+      }
+      payload.append(contentsOf: buffer.prefix(count))
+    }
+    return payload.isEmpty ? nil : payload
+  }
+
+  private static func isOrdinaryDirectory(_ url: URL) -> Bool {
     guard
-      let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
-      values.isDirectory == true,
-      values.isSymbolicLink != true
+      let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
     else {
+      return false
+    }
+    return values.isDirectory == true && values.isSymbolicLink != true
+  }
+
+  private static func isBackup(_ url: URL) -> Bool {
+    guard isOrdinaryDirectory(url) else {
       return false
     }
     return ["Manifest.plist", "Manifest.db"].allSatisfy {

@@ -5,7 +5,8 @@
   <StackPanel Spacing="22">
     <TextBlock Text="Getting your shows back" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
       AutomationProperties.HeadingLevel="Level1" />
-    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+    <TextBlock x:Name="GuidanceNote" TextWrapping="Wrap"
+      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
       Text="Leave this window open and keep the PC awake. Nothing in your backup changes." />
     <ProgressBar x:Name="StepProgress" IsIndeterminate="True"
       AutomationProperties.Name="Recovery progress" />

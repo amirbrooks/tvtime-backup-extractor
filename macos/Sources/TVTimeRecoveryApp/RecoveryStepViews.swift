@@ -176,11 +176,14 @@ struct RecoveryErrorView: View {
             BackupListView(backups: otherBackups, onChoose: onChooseBackup)
               .padding(8)
           } label: {
-            Label("Try another backup you have", systemImage: "iphone")
+            Label("Try another backup", systemImage: "iphone")
           }
           .frame(maxWidth: 540)
         }
-        if failure.code.hasPrefix("unsupported_schema"), let issue = Self.unsupportedLayoutIssue {
+        if failure.userVisibleReferenceCode.hasPrefix("unsupported_schema"),
+          failure.userVisibleReferenceCode != "unsupported_schema_error_replies",
+          let issue = Self.unsupportedLayoutIssue
+        {
           Link("Follow This Problem on GitHub", destination: issue)
         }
         Text("Error reference: \(failure.userVisibleReferenceCode)")
@@ -189,6 +192,14 @@ struct RecoveryErrorView: View {
           .textSelection(.enabled)
           .accessibilityLabel("Error reference")
           .accessibilityValue(failure.userVisibleReferenceCode)
+        Text(
+          "If you ask for help, share only the reference code. Never share a backup, a result, or "
+            + "a screenshot of one."
+        )
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 540)
         if !troubleshootingReport.lines.isEmpty {
           RecoveryTroubleshootingView(
             report: troubleshootingReport,

@@ -88,6 +88,7 @@ public sealed partial class SourceView
 
 public sealed partial class RecoveryProgressView
 {
+    private readonly TextBlock GuidanceNote = new();
     private readonly ProgressBar StepProgress = new();
     private readonly StackPanel StepList = new();
     private readonly TextBlock StepNote = new();
@@ -105,6 +106,7 @@ public sealed partial class RecoveryResultView
     private readonly Button OpenHtmlButton = new();
     private readonly InfoBar OpenProblem = new();
     private readonly InfoBar SizeDifferences = new();
+    private readonly TextBlock KeepOriginalNote = new();
     private readonly Button OpenPdfButton = new();
     private readonly TextBlock PdfOmitted = new();
     private readonly StackPanel CountDetails = new();

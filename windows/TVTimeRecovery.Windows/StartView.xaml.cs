@@ -19,7 +19,7 @@ public sealed partial class StartView : UserControl, IScreen
     }
 
     internal void ShowDriveState(DriveProtectionState state) =>
-        DriveNoticeText.Show(DriveNotice, state);
+        DriveNoticeText.Show(DriveNotice, state, onStartScreen: true);
 
     internal void ShowEarlierNote(string? note)
     {

@@ -165,6 +165,36 @@ class LegacyURLCacheAnalysisTests(unittest.TestCase):
                 (None, ACCOUNT_PAGES_SKIPPED),
             ),
             ("only one page", [tracking(own)], [], (own, ACCOUNT_PAGES_UNCONFIRMED)),
+            (
+                "watched_date and offset match",
+                [
+                    tracking(
+                        own,
+                        {
+                            "uuid": "one",
+                            "sorting": [
+                                {"id": "watched_date", "value": "2025-01-02T03:04:05+00:00"}
+                            ],
+                        },
+                    )
+                ],
+                database,
+                (own, None),
+            ),
+            (
+                "unrelated user endpoint ignored",
+                [
+                    LegacyCacheArchive(
+                        source_id="other-comments",
+                        url=f"https://api.example.invalid/v2/user/{friend}/comments",
+                        payload={"data": []},
+                        payload_bytes=b'{"data":[]}',
+                        observed_mtime_ns=3,
+                    )
+                ],
+                database,
+                (None, None),
+            ),
         ):
             with self.subTest(label):
                 self.assertEqual(resolve_account(archives, payloads), expected)

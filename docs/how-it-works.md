@@ -1,6 +1,6 @@
 # How recovery works
 
-This page holds the detail behind the short version in the [README](../README.md).
+This page has the details behind the short version in the [README](../README.md).
 
 ## Reports and tables
 

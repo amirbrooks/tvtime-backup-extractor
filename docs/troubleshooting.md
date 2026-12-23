@@ -76,7 +76,7 @@ reproduction procedure.
 
 ## The TV Time data is not supported
 
-The files were copied, but the app would not guess at what they mean. The reference code names the
+The files were copied, but the app won't guess at what they mean. The reference code names the
 cause and contains nothing from your data, so it is safe to share.
 
 | Reference code | What it means |
@@ -94,7 +94,7 @@ cause and contains nothing from your data, so it is safe to share.
 | `unsupported_schema_error_replies` | Every saved reply is an error from the TV Time service. Try an older backup. |
 | `unsupported_schema_unknown_data` | The saved replies are readable, but none has a known layout. |
 | `unsupported_schema_unknown_url_cache` | Older-style saved pages were found, but nothing had a known layout. |
-| `unsupported_schema_report` | Recovery worked, but the readable report hit a safety limit or an unknown image list. |
+| `unsupported_schema_report` | Recovery worked, but the readable report hit a safety limit. |
 
 Versions up to v0.3.1-alpha.1 show `unsupported_schema` for all of these.
 

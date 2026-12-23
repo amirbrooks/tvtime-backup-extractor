@@ -47,9 +47,18 @@ public sealed partial class SourceView : UserControl, IScreen
 
     internal void SetSource(string? path)
     {
+        Clear();
+        SensitiveConfirmation.IsChecked = false;
+        UnprotectedDriveConfirmation.IsChecked = false;
         _path = path;
         SelectionStatus.Text = path is null ? "Nothing chosen yet" : "Chosen";
         if (path is not null) ScreenReader.Say(SelectionStatus, SelectionStatus.Text);
+        UpdateRecoverButton();
+    }
+
+    internal void ResetUnprotectedDriveConsent()
+    {
+        UnprotectedDriveConfirmation.IsChecked = false;
         UpdateRecoverButton();
     }
 
@@ -57,7 +66,7 @@ public sealed partial class SourceView : UserControl, IScreen
     internal void ShowDriveState(DriveProtectionState state)
     {
         _drive = state;
-        DriveNoticeText.Show(DriveNotice, state);
+        DriveNoticeText.Show(DriveNotice, state, onStartScreen: false);
         var isProtected = state == DriveProtectionState.On;
         if (isProtected) UnprotectedDriveConfirmation.IsChecked = false;
         UnprotectedDriveConfirmation.Visibility =

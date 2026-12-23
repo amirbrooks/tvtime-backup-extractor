@@ -1,17 +1,22 @@
 # TV Time Backup Extractor v0.3.1-alpha.2
 
-This prerelease fixes the Windows tester app. In v0.3.1-alpha.1 it could close as it opened, and it
-could not run a recovery. It remains experimental. v0.2.0 is still the stable recommendation.
+This prerelease fixes the Windows tester app and simplifies both the Mac and Windows apps around
+getting your shows back. In v0.3.1-alpha.1 the Windows app could close as it opened and could not
+run a recovery. This prerelease remains experimental; v0.2.0 is still the stable recommendation.
 
 ## What changed
 
-- The Windows app now loads the interface parts it needs to open.
-- Android archive, preserved-snapshot, and official-export recovery can finish on Windows.
-- Encrypted iPhone and iPad recovery can finish on Windows 11. So far this is tested only with an
-  invented encrypted backup.
-- The Windows app can start a recovery. Earlier alphas stopped before any file was read.
-- The Windows app checks drive encryption without administrator rights, and tells you as it opens if
-  encryption is off. You can turn it on, or confirm that you accept the risk and continue.
+- Simplified both the Mac and Windows apps: one button to start, automatic backup scanning, one
+  screen for the backup and password, plain progress steps, and a result screen with your counts and
+  a shortcut to the Suite TV import file.
+- Added built-in help for no backup, a deleted app, and a forgotten backup password.
+- The Windows app now loads the WinUI resources it needs to open and can finish Android archive,
+  preserved-snapshot, and official-export recoveries.
+- Encrypted iPhone and iPad recovery can finish on Windows 11. So far this is tested only with a
+  synthetic encrypted backup.
+- The Windows app checks drive encryption without administrator rights, warns when encryption is not
+  confirmed as on, and asks for a separate confirmation before each recovery starts.
+- Made recovery on Windows much faster by looking up single names instead of listing whole folders.
 - Each Windows failure now has a plain message and a reference code you can quote.
 - The "TV Time data is not supported" failure now names its cause with a specific reference code, on
   Mac and Windows. The troubleshooting guide explains each one.

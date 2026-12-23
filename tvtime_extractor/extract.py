@@ -1039,6 +1039,7 @@ def _prepare_repository_owned_manifest(
 
     descriptor = -1
     manifest_lock: Any | None = None
+    connection: sqlite3.Connection | None = None
     try:
         descriptor, identity = _create_private_staging_descriptor(manifest_absolute)
         _decrypt_snapshot_to_descriptor(
@@ -1067,12 +1068,15 @@ def _prepare_repository_owned_manifest(
         finally:
             cursor.close()
         if not row or not isinstance(row[0], int) or row[0] <= 0:
-            connection.close()
             raise TVTimeError(DEPENDENCY_FAILURE_MESSAGE)
         backup._temp_manifest_db_conn = connection
+        connection = None
         backup._tvtime_manifest_lock = manifest_lock
         manifest_lock = None
     except BaseException:
+        if connection is not None:
+            with suppress(Exception):
+                connection.close()
         if descriptor >= 0:
             with suppress(OSError):
                 os.close(descriptor)
@@ -1568,6 +1572,12 @@ def _extract_backup(
                     temp_root=layout.temp_root,
                 )
             _quiet_dependency_call(backup.test_decryption)
+        except TVTimeError:
+            raise
+        except OSError as exc:
+            if is_insufficient_space_error(exc):
+                raise insufficient_space_error() from exc
+            raise TVTimeError(DEPENDENCY_FAILURE_MESSAGE) from exc
         except ValueError as exc:
             if str(exc) == "Failed to decrypt keys: incorrect passphrase?":
                 raise BackupPasswordError(

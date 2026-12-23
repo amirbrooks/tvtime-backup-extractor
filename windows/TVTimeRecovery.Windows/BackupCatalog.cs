@@ -107,7 +107,21 @@ internal static class BackupCatalog
         var worst = FolderProblem.None;
         foreach (var folder in folders)
         {
-            if (Attributes(folder) is not { } attributes) continue;
+            if (HasReparseAncestor(folder)) return FolderProblem.Link;
+            FileAttributes attributes;
+            try
+            {
+                attributes = File.GetAttributes(folder);
+            }
+            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+            {
+                continue;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                worst = FolderProblem.Unreadable;
+                continue;
+            }
             if ((attributes & FileAttributes.ReparsePoint) != 0) return FolderProblem.Link;
             try
             {
@@ -188,8 +202,31 @@ internal static class BackupCatalog
         IsOrdinaryFile(System.IO.Path.Combine(path, "Manifest.db"));
 
     private static bool IsOrdinaryDirectory(string path) =>
+        !HasReparseAncestor(path) &&
         Attributes(path) is { } value &&
         (value & FileAttributes.Directory) != 0 && (value & FileAttributes.ReparsePoint) == 0;
+
+    private static bool HasReparseAncestor(string path)
+    {
+        try
+        {
+            for (var parent = Directory.GetParent(System.IO.Path.GetFullPath(path));
+                parent is not null;
+                parent = parent.Parent)
+            {
+                if (parent.Parent is null) break;
+                if (Attributes(parent.FullName) is { } value &&
+                    (value & FileAttributes.ReparsePoint) != 0)
+                    return true;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or
+            ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+        return false;
+    }
 
     private static bool IsOrdinaryFile(string path) =>
         Attributes(path) is { } value &&

@@ -2,35 +2,23 @@
 
 All notable changes are documented here. The project follows semantic versioning.
 
-## Next - Unreleased
-
-- Redrew the Mac app around getting your shows back: one button to start, one screen for the backup
-  and its password, plain progress steps, and a result that opens with your counts.
-- The Mac app now looks through every backup in the folder you open, starts with the newest one that
-  lists TV Time, and lets you pick another, even when the first can't be used. It used to stop when
-  it found more than one.
-- Added help for no backup, a deleted app, and a forgotten backup password.
-- Added a button that shows the file made for another tracker.
-- Every count, report, and check is still there, folded below the result or under **Checks**.
-- Added a link to follow the open problem when a backup's TV Time version can't be read yet. It opens
-  in your browser, and the app itself still makes no connection.
-- Redrew the Windows app around getting your shows back: one button to start, one screen for the
-  backup and its password, plain progress steps, and a result that opens with your counts.
-- The Windows app now finds iPhone and iPad backups by itself, in the folders Apple Devices and
-  iTunes use. It starts with the newest one that lists TV Time and lets you pick another, even when
-  the first can't be used.
-- Added help in the Windows app for no backup, a deleted app, and a forgotten backup password.
-- Added buttons in the Windows app that open the PDF, show the file made for another tracker, and
-  open earlier recoveries.
-- Added a hosted check that walks through every Windows screen with invented backups and keeps a
-  picture of each.
-
 ## 0.3.1-alpha.2 - Unreleased
 
 This candidate replaces the v0.3.1-alpha.1 Windows download, which could close as it opened and could
-not run a recovery from the app window. It adds no new recovery routes. Windows, Android, and
-official-export recovery remain experimental.
+not run a recovery from the app window, and simplifies both the Mac and Windows apps around getting
+your shows back. It adds no new recovery routes. Windows, Android, and official-export recovery
+remain experimental.
 
+- Redrew the Mac and Windows apps around getting your shows back: one button to start, one screen for
+  the backup and its password, plain progress steps, and a result that opens with your counts.
+- Both apps now scan for backups automatically (Mac inside the folder you open; Windows in Apple
+  Devices and iTunes folders), start with the newest backup that lists TV Time, and let you pick
+  another even when the first can't be used.
+- Added help in both apps for no backup, a deleted app, and a forgotten backup password, plus
+  buttons to show the Suite TV import file and open earlier recoveries.
+- Kept every count, report, and check available below the result (or under **Checks** on Mac), and
+  added a browser link to follow issue 8 when a backup's TV Time layout can't be read yet while
+  keeping the apps offline.
 - Fixed the packaged Windows app closing as it opened by loading the WinUI control resources. The
   `v0.3.1-alpha.1` download was built before this fix.
 - Fixed Android archive, preserved-snapshot, and official-export recovery failing to finish on
@@ -40,10 +28,8 @@ official-export recovery remain experimental.
 - Fixed the Windows app stopping before its recovery helper received a request. The app asked .NET
   for overlapped I/O on pipes that do not support it.
 - Fixed the Windows drive-encryption check, which used a tool that needs administrator rights and so
-  refused protected PCs. The app now reads the state that File Explorer shows, and says so before
-  anyone picks a backup.
-- Changed the Windows app to warn, instead of refusing, when drive encryption is off, paused, still
-  running, or unknown. Recovery then needs a separate confirmation for each new backup or file.
+  refused protected PCs. The app now reads the state that File Explorer shows, warns if encryption
+  isn't confirmed as on, and asks for a separate confirmation before each recovery starts.
 - Fixed recovery and the Windows result check failing when a recovered file's path passed 260
   characters, which is the default limit on most PCs.
 - Made recovery on Windows much faster. Each safety check used to list whole folders to find one
@@ -57,11 +43,11 @@ official-export recovery remain experimental.
 - Fixed a friend's saved page being used as your own history when it was the only one in the backup.
   Personal pages are now used only when they match the main database. Otherwise they are left out, or,
   when nothing else holds a history, the report asks you to check that it is yours.
-- Added a hosted Windows check that recovers invented sources, including a truly encrypted iPhone
-  backup, through the app's own code.
-- Made the hosted Windows check wait for a real, responsive app window.
+- Added hosted Windows checks that recover synthetic sources (including a truly encrypted iPhone
+  backup) through the app's own code, wait for a responsive window, and capture screenshots of every
+  screen.
 - Rewrote the README around getting your data back, with the Mac downloads at the top. The command
-  line and the detail now have their own pages.
+  line and the details now have their own pages.
 
 See the [v0.3.1-alpha.2 release record](docs/release-v0.3.1-alpha.2.md) for the release gates and
 tester limits.

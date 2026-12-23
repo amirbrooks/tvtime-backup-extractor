@@ -69,7 +69,7 @@ backup, your results, or a screenshot of them, us included.
 - The recovered files are readable by anyone who can use your computer account. Keep FileVault on, or
   BitLocker or device encryption on Windows, so someone who takes the drive can't read them.
 
-The [privacy guide](docs/privacy.md) has the detail.
+The [privacy guide](docs/privacy.md) has the details.
 
 ## Guides
 
@@ -82,9 +82,9 @@ The [privacy guide](docs/privacy.md) has the detail.
 
 ## Help out
 
-Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Tests use invented data only,
-and a real backup or viewing history must never enter this repository. Contributors can run the
-[invented cross-platform checks](docs/synthetic-testing.md). Report a security problem through
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Tests use synthetic data
+only, and a real backup or viewing history must never enter this repository. Contributors can run
+the [synthetic cross-platform checks](docs/synthetic-testing.md). Report a security problem through
 [SECURITY.md](SECURITY.md), and read [SUPPORT.md](SUPPORT.md) before you open an issue.
 
 ## Good to know

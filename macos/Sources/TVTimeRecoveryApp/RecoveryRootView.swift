@@ -12,6 +12,7 @@ struct RecoveryRootView: View {
   @State private var foundBackups: [BackupCandidate] = []
   @State private var presentedError: PresentedError?
   @State private var showsTroubleshooting = false
+  @State private var isChoosingBackup = false
 
   var body: some View {
     Group {
@@ -87,7 +88,7 @@ struct RecoveryRootView: View {
           otherBackups: otherBackups(after: failure),
           troubleshootingReport: diagnostics.troubleshootingReport,
           onChooseBackup: use,
-          onPrimaryAction: session.recoverFromFailure,
+          onPrimaryAction: { recoverFromFailure(failure) },
           onStartOver: startOver,
           canRevealOutput: hasExistingOutput,
           onRevealOutput: revealOutput,
@@ -190,9 +191,16 @@ struct RecoveryRootView: View {
   }
 
   private func findBackup() {
-    diagnostics.beginAttempt()
+    guard !isChoosingBackup, canChangeBackup else {
+      return
+    }
+    isChoosingBackup = true
+    if !isShowingBackup {
+      diagnostics.beginAttempt()
+    }
     showsTroubleshooting = false
     Task {
+      defer { isChoosingBackup = false }
       do {
         guard let backups = try await folderPicker.chooseBackup(), let best = backups.first else {
           return
@@ -204,16 +212,31 @@ struct RecoveryRootView: View {
         foundBackups = backups
         use(best)
       } catch FolderPickerError.invalidBackup where !isShowingBackup {
+        guard canChangeBackup else {
+          return
+        }
         // The folder opened, but nothing in it is a backup. Say where to look, and how to get one.
         startOver()
         showsTroubleshooting = true
         page = .help(.noBackup, openedFolderHadNoBackup: true)
       } catch {
+        guard canChangeBackup else {
+          return
+        }
         // Keep a backup that was already found.
         showsTroubleshooting = true
         presentedError = PresentedError(message: safeMessage(for: error))
       }
     }
+  }
+
+  private func recoverFromFailure(_ failure: RecoveryFailure) {
+    if failure.recoveryPlan.route == .chooseBackup, !session.isAcquisitionRoute {
+      startOver()
+      findBackup()
+      return
+    }
+    session.recoverFromFailure()
   }
 
   private var isShowingBackup: Bool {
@@ -232,7 +255,10 @@ struct RecoveryRootView: View {
 
   /// The rest of the backups that were found, when choosing one of them could get past a failure.
   private func otherBackups(after failure: RecoveryFailure) -> [BackupCandidate] {
-    guard failure.recoveryPlan.route == .chooseBackup, let current = session.backupDirectory else {
+    let canSwitch =
+      failure.recoveryPlan.route == .chooseBackup
+      || failure.code == "backup_password_rejected"
+    guard canSwitch, let current = session.backupDirectory else {
       return []
     }
     return foundBackups.filter { $0.url != current }
@@ -241,6 +267,7 @@ struct RecoveryRootView: View {
   private func use(_ backup: BackupCandidate) {
     page = .start
     showsTroubleshooting = false
+    diagnostics.beginSourceAttempt()
     diagnostics.record(.milestone(.backupPicker, .backupAccepted))
     do {
       let destination = try recoveryStore.prepareDestination()
@@ -265,7 +292,10 @@ struct RecoveryRootView: View {
     diagnostics.record(.milestone(.outputAccess, .requested))
     do {
       guard let destination = try recoveryStore.existingDestination() else {
-        throw RootActionError.missingArtifact
+        presentedError = PresentedError(
+          message: "No previous recoveries are stored on this Mac yet."
+        )
+        return
       }
       try workspaceActions.revealOutput(destination)
     } catch {

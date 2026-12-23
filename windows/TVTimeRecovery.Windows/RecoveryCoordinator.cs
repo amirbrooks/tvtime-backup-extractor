@@ -212,7 +212,7 @@ internal sealed class RecoveryCoordinator
         }
         catch (Exception error) when (
             error is IOException or TimeoutException or Win32Exception or InvalidDataException or
-            JsonException)
+            JsonException or KeyNotFoundException or InvalidOperationException)
         {
             // Stopping the helper can break its pipes before the read notices the cancellation.
             cancellationToken.ThrowIfCancellationRequested();
@@ -423,7 +423,7 @@ internal sealed class RecoveryCoordinator
             "invalid_input" => Rejected(
                 "One of the selections didn't pass a safety check. Choose the source again.", code),
             "insufficient_space" => Rejected(
-                "This PC doesn't have enough free space. Free some up, then try again.", code),
+                "Free up some space on this PC, then try again.", code),
             "output_exists" => Rejected(
                 "The private folder for this recovery was already in use. Try again to get a new one.", code),
             "unsafe_path" => Rejected(
@@ -451,9 +451,9 @@ internal sealed class RecoveryCoordinator
                 or "unsupported_schema_unknown_data"
                 or "unsupported_schema_unknown_url_cache"
                 or "unsupported_schema_report" => Rejected(
-                "This version can't read this TV Time data yet. Keep your backup and check for a newer version.", code),
+                "Keep your backup and check for a newer version.", code),
             "backup_password_rejected" => Rejected(
-                "That password didn't unlock the source. For an iPhone or iPad backup, use the password set for local backups, not your Apple Account password or phone passcode.", code),
+                "For an iPhone or iPad backup, use the password set for local backups, not your Apple Account password or phone passcode.", code),
             "partial_extraction" => new(
                 "Some TV Time files couldn't be copied, so no report was made.",
                 RecoveryDiagnostic.LocalHelperError, code),

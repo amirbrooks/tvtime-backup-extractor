@@ -14,7 +14,7 @@
     <StackPanel x:Name="OtherBackupsPanel" Spacing="12" Visibility="Collapsed" Padding="16" CornerRadius="8" BorderThickness="1"
       Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
       BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-      <TextBlock Text="Try another backup you have"
+      <TextBlock Text="Try another backup"
         Style="{StaticResource BodyStrongTextBlockStyle}" />
       <StackPanel x:Name="OtherBackups" Spacing="12" />
     </StackPanel>

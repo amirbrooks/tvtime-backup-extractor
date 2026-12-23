@@ -56,18 +56,22 @@ internal static class DriveProtection
     internal static bool AllowsRecovery(DriveProtectionState state, bool acceptedUnprotected) =>
         state == DriveProtectionState.On || acceptedUnprotected;
 
-    internal static string? Warning(DriveProtectionState state) => state switch
+    internal static string? Warning(DriveProtectionState state, bool onStartScreen = true)
     {
-        DriveProtectionState.On => null,
-        DriveProtectionState.Off =>
-            "This PC's drive isn't encrypted, so someone with access to the drive could read your report. Turn on device encryption or BitLocker in Windows Settings, or choose to continue without it when you start.",
-        DriveProtectionState.Encrypting =>
-            "Windows is still encrypting this PC's drive, so someone with access to the drive could read your report. Let it finish, or choose to continue now when you start.",
-        DriveProtectionState.Suspended =>
-            "Drive encryption is paused on this PC, so someone with access to the drive could read your report. Resume BitLocker protection, or choose to continue without it when you start.",
-        _ =>
-            "Windows couldn't confirm that this PC's drive is encrypted. If it isn't, someone with access to the drive could read your report. Check device encryption or BitLocker in Windows Settings, or choose to continue when you start.",
-    };
+        var where = onStartScreen ? "when you start" : "below";
+        return state switch
+        {
+            DriveProtectionState.On => null,
+            DriveProtectionState.Off =>
+                $"Someone with access to this drive could read your report. Turn on device encryption or BitLocker in Windows Settings, or choose to continue without it {where}.",
+            DriveProtectionState.Encrypting =>
+                $"Windows is still encrypting this PC's drive, so someone with access to the drive could read your report. Let it finish, or choose to continue now {where}.",
+            DriveProtectionState.Suspended =>
+                $"Someone with access to this drive could read your report while encryption is paused. Resume BitLocker protection, or choose to continue without it {where}.",
+            _ =>
+                $"Windows couldn't confirm that this PC's drive is encrypted. If it isn't, someone with access to the drive could read your report. Check device encryption or BitLocker in Windows Settings, or choose to continue {where}.",
+        };
+    }
 
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     private struct PropertyKey

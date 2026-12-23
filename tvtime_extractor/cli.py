@@ -449,6 +449,13 @@ def _print_report_summary(summary: dict[str, object]) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     set_private_umask()
+    if sys.platform == "win32":
+        from contextlib import suppress
+
+        from . import windows_native
+
+        with suppress(OSError):
+            windows_native.enable_long_paths()
     parser = build_parser()
     args = parser.parse_args(argv)
     try:

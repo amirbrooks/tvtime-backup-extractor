@@ -54,11 +54,17 @@ public sealed partial class FoundBackupView : UserControl, IScreen
         ScreenReader.Say(FolderNote, note);
     }
 
+    internal void ResetUnprotectedDriveConsent()
+    {
+        UnprotectedDriveConfirmation.IsChecked = false;
+        UpdateRecoverButton();
+    }
+
     // The tick stands for the drive as it is now, so it goes once the drive is protected.
     internal void ShowDriveState(DriveProtectionState state)
     {
         _drive = state;
-        DriveNoticeText.Show(DriveNotice, state);
+        DriveNoticeText.Show(DriveNotice, state, onStartScreen: false);
         var isProtected = state == DriveProtectionState.On;
         if (isProtected) UnprotectedDriveConfirmation.IsChecked = false;
         UnprotectedDriveConfirmation.Visibility =

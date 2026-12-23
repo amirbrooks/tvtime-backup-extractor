@@ -13,6 +13,7 @@ private struct RecoveryChartMetric: Identifiable {
 @MainActor
 struct RecoveryDetailsView: View {
   let summary: any RecoveryResultSummary
+  let isBackup: Bool
 
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
@@ -21,14 +22,21 @@ struct RecoveryDetailsView: View {
           .font(.headline)
           .foregroundStyle(.green)
         Text(
-          "This screen appears only after the app reopens the completed package from disk "
-            + "and validates it. Keep the original encrypted backup until you have reviewed "
-            + "the recovered titles."
+          isBackup
+            ? "This screen appears only after the app reopens the completed package from disk "
+              + "and validates it. Keep the original encrypted backup until you have reviewed "
+              + "the recovered titles."
+            : "This screen appears only after the app reopens the completed package from disk "
+              + "and validates it. Keep your original files until you have reviewed the "
+              + "recovered titles."
         )
         .font(.callout)
         .foregroundStyle(.secondary)
         Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 9) {
-          verificationRow("Selected backup data", "Unchanged during extraction")
+          verificationRow(
+            isBackup ? "Selected backup data" : "Selected source data",
+            "Unchanged during extraction"
+          )
           verificationRow("Completion markers", "Complete and consistent")
           verificationRow("Copied files", "Sizes and hashes match the inventory")
           verificationRow("Report package", "Sealed artifacts match the completion record")
@@ -86,9 +94,13 @@ struct RecoveryDetailsView: View {
           Label("No supported TV Time records were found", systemImage: "text.magnifyingglass")
             .font(.headline)
           Text(
-            "The selected TV Time files were copied successfully, but this backup "
-              + "did not contain supported library, favorite, episode, or watch-event "
-              + "records. Open the reports to review the recovered tables and diagnostics."
+            isBackup
+              ? "The selected TV Time files were copied successfully, but this backup "
+                + "did not contain supported library, favorite, episode, or watch-event "
+                + "records. Open the reports to review the recovered tables and diagnostics."
+              : "The selected TV Time files were copied successfully, but this source "
+                + "did not contain supported library, favorite, episode, or watch-event "
+                + "records. Open the reports to review the recovered tables and diagnostics."
           )
           .foregroundStyle(.secondary)
         }

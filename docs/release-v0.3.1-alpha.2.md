@@ -54,12 +54,12 @@ or debug trace.
    manifest, checksums, and absence of private build paths or signing keys. Keep the final
    binary-to-component inventory listed as an alpha limitation.
 5. Install, launch-smoke, remove, and reverify the Windows bundle on a hosted Windows x64 runner,
-   and recover the invented sources through the app's own code.
+   recover synthetic sources through the app's own code, and capture UI screenshots.
 6. Build, sign, notarize, staple, Gatekeeper-assess, and reverify both Mac DMGs.
-7. On one real PC with drive encryption on, install the candidate and recover an invented source
+7. On one real PC with drive encryption on, install the candidate and recover a synthetic source
    from the app window. Hosted runners do not have drive encryption, so they cannot show this step.
-   On one PC with drive encryption off, check that recovery stays blocked until the person accepts
-   the warning, and then finishes.
+   On one PC with drive encryption off, check that recovery stays blocked until you accept the
+   warning, and then finishes.
 8. Build and verify the Python wheel and source archive from the same commit.
 9. Upload the complete set to a draft prerelease, download every asset into a fresh directory, and
    repeat the applicable checks before publication.

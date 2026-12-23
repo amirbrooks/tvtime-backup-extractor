@@ -91,14 +91,14 @@ ACCOUNT_NOTICES = {
     ACCOUNT_PAGES_SKIPPED: AggregateStatistic(
         "Some saved pages were left out",
         "The backup held personal pages that the app could not match to your account. They may be "
-        "from a profile you visited, so it used none of them. Some of your own history may be "
+        "from a profile you visited, so none of them were used. Some of your own history may be "
         "missing.",
     ),
     ACCOUNT_PAGES_UNCONFIRMED: AggregateStatistic(
         "Check that this history is yours",
         "TV Time's main database held no history, so this comes from saved pages for one account. "
-        "The app could not confirm that the account is yours. If you don't recognize these shows, "
-        "they may be from a profile you visited.",
+        "The app could not confirm that the account is yours. If you do not recognize these "
+        "titles, they may be from a profile you visited.",
     ),
 }
 
@@ -112,6 +112,7 @@ class VisualReportModel:
     library_chart: tuple[ReportMetric, ...]
     media_chart: tuple[ReportMetric, ...]
     synthetic_fixture: bool = False
+    account_notice: AggregateStatistic | None = None
 
 
 @dataclass(frozen=True)
@@ -472,8 +473,7 @@ def build_visual_report_model(
             ),
         ),
     )
-    if notice := ACCOUNT_NOTICES.get(parser_status):
-        summary_statistics = (notice, *summary_statistics)
+    account_notice = ACCOUNT_NOTICES.get(parser_status)
     media_url_total = sum(int(value) for value in media_url_counts.values())
     image_total = sum(int(value) for value in image_category_counts.values())
     media_statistics: list[AggregateStatistic] = [
@@ -511,6 +511,7 @@ def build_visual_report_model(
         library_chart=library_chart,
         media_chart=media_chart,
         synthetic_fixture=synthetic_fixture,
+        account_notice=account_notice,
     )
 
 
@@ -563,6 +564,11 @@ def render_markdown_report(
     ]
     lines.extend(f"- {_markdown_text(metric.label)}: {metric.value}" for metric in model.metrics)
     lines.extend(["", "## Recovery breakdowns", ""])
+    if model.account_notice is not None:
+        lines.append(
+            f"- {_markdown_text(model.account_notice.label)}: "
+            f"{_markdown_text(model.account_notice.value)}"
+        )
     lines.extend(
         f"- {_markdown_text(statistic.label)}: {_markdown_text(statistic.value)}"
         for statistic in model.summary_statistics
@@ -686,6 +692,12 @@ def render_html_report(
         )
         for statistic in model.summary_statistics
     )
+    account_notice_html = (
+        f'<aside class="account-notice"><strong>{html.escape(model.account_notice.label)}:'
+        f"</strong> {html.escape(model.account_notice.value)}</aside>"
+        if model.account_notice is not None
+        else ""
+    )
     contents = "".join(
         f'<li><a href="#{section.identifier}">{html.escape(section.title)}</a></li>'
         for section in model.sections
@@ -779,6 +791,14 @@ h2 { margin: 42px 0 8px; color: var(--navy); font-size: 25px; line-height: 1.2; 
   background: #fff1f3;
   color: #681824;
   font-weight: 650;
+}
+.account-notice {
+  margin: 0 0 22px;
+  padding: 14px 18px;
+  border-left: 5px solid #b45309;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #78350f;
 }
 .metrics {
   display: grid;
@@ -915,7 +935,7 @@ footer {
   html { background: #fff; }
   body { font-size: 10pt; }
   main { max-width: none; padding: 0; }
-  .privacy, .metric, .panel, .table-wrap {
+  .privacy, .account-notice, .metric, .panel, .table-wrap {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
@@ -940,6 +960,7 @@ footer {
         f'<p class="lede">{html.escape(lede)}</p>'
         f'<aside class="privacy">{html.escape(notice)}</aside></header>'
         f'<section id="summary"><h2>{html.escape(summary_title)}</h2>'
+        f"{account_notice_html}"
         f'<div class="metrics">{metric_cards}</div>'
         f'<dl class="summary-breakdowns" aria-label="Recovery count breakdowns">'
         f"{summary_statistics}</dl>"
@@ -1090,6 +1111,8 @@ def _model_characters(model: VisualReportModel) -> set[str]:
             values.extend((row.name, row.details))
     for statistic in (*model.summary_statistics, *model.media_statistics):
         values.extend((statistic.label, statistic.value))
+    if model.account_notice is not None:
+        values.extend((model.account_notice.label, model.account_notice.value))
     return set("".join(values))
 
 
@@ -1582,6 +1605,18 @@ def _pdf_story(
         _notice_box(notice, styles=styles, width=width),
         Spacer(1, 7 * mm),
         Paragraph(summary_title, styles["heading1"]),
+        *(
+            [
+                _notice_box(
+                    f"{model.account_notice.label}: {model.account_notice.value}",
+                    styles=styles,
+                    width=width,
+                ),
+                Spacer(1, 3 * mm),
+            ]
+            if model.account_notice is not None
+            else []
+        ),
         _metric_cards(model.metrics, styles=styles, width=width),
         Spacer(1, 3 * mm),
         _summary_statistics_table(model.summary_statistics, styles=styles, width=width),

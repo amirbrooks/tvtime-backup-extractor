@@ -1,10 +1,11 @@
 # Command line guide
 
-Most people should use the Mac app. This page is for Linux, automation, and development.
+If you're on a Mac, use the Mac app. This page is for Linux, automation, and development.
 
-The command line is free and supports Python 3.10 through 3.13. Full encrypted-backup recovery works on
-macOS and Linux. Windows recovery is still experimental. Beyond the iPhone and iPad route, this version has `recover-android-backup`, `recover-android-snapshot`,
-`recover-export`, `android-probe`, and the explicitly acknowledged `android-capture` command.
+The command line is free and supports Python 3.10 through 3.13. Full encrypted-backup recovery works
+on macOS and Linux. Windows recovery is still experimental. Beyond the iPhone and iPad route, this
+version has `recover-android-backup`, `recover-android-snapshot`, `recover-export`, `android-probe`,
+and the explicitly acknowledged `android-capture` command.
 
 ## Install from a source checkout or ZIP
 
@@ -66,9 +67,9 @@ To test the published Windows alpha, install the tester bundle as documented in 
 [Windows guide](windows.md). A local MSIX build is for development only, and nothing in that
 workflow uploads or publishes the package.
 Its direct and transitive WinUI dependencies are committed in locked mode; a floating NuGet restore
-is rejected. Encrypted iOS recovery in that alpha requires Windows 11 x64 and remains blocked
-from release-ready status until a synthetic Windows build, screenshot, and end-to-end smoke test
-confirm the native flow.
+is rejected. Encrypted iOS recovery in that alpha requires Windows 11 x64. Hosted CI verifies the
+build, UI screenshots, and synthetic encrypted-backup recovery, while real-hardware validation
+remains experimental.
 
 Linux accepts only a conservative set of ordinary local filesystem types. FUSE, network, shared,
 virtual-machine shared-folder, temporary, overlay, and unknown filesystem types are refused with no

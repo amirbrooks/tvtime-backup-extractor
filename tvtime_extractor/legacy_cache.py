@@ -5,6 +5,7 @@ import plistlib
 import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -103,21 +104,23 @@ def _user_id_from_path(path: str) -> str | None:
     return match.group(1) if match is not None else None
 
 
+def _personal_account_id(path: str) -> str | None:
+    profile_match = re.fullmatch(r"/v2/user/(\d+)(?:/profile)?", path)
+    if profile_match is not None:
+        return profile_match.group(1)
+    if (
+        any(marker in path for marker in TRACKING_PATHS)
+        or "/lists/cgw/user/" in path
+        or path.endswith("/allfollowing")
+    ):
+        return _user_id_from_path(path)
+    return None
+
+
 def _account_user_ids(archives: Sequence[LegacyCacheArchive]) -> set[str]:
     candidates: set[str] = set()
     for archive in archives:
-        path = urlsplit(archive.url).path
-        if not any(
-            marker in path
-            for marker in (
-                "/allfollowing",
-                *TRACKING_PATHS,
-                "/lists/cgw/user/",
-                "/v2/user/",
-            )
-        ):
-            continue
-        candidate = _user_id_from_path(path)
+        candidate = _personal_account_id(urlsplit(archive.url).path)
         if candidate is not None:
             candidates.add(candidate)
     return candidates
@@ -136,6 +139,27 @@ def _holds_personal_history(payload: object) -> bool:
     )
 
 
+def _normalized_personal_time(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    raw = value.strip()
+    if "T" not in raw:
+        return None
+    normalized = f"{raw[:-1]}+00:00" if raw.endswith(("Z", "z")) else raw
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError:
+        return None
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc)
+    else:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    # Midnight marks a date without a time, and sentinel dates <= 1970 do not prove ownership.
+    if parsed.year <= 1970 or (parsed.hour == 0 and parsed.minute == 0 and parsed.second == 0):
+        return None
+    return parsed.replace(microsecond=0).isoformat()
+
+
 def _personal_times(payload: object) -> set[tuple[str, str]]:
     """Return each tracked title with the exact time that one person watched or followed it."""
 
@@ -145,19 +169,21 @@ def _personal_times(payload: object) -> set[tuple[str, str]]:
     for item in objects if isinstance(objects, list) else []:
         if not isinstance(item, dict) or not isinstance(item.get("uuid"), str):
             continue
+        uuid_value = item["uuid"].strip().casefold()
+        if not uuid_value:
+            continue
         times = [item.get("watched_at")]
         sorting = item.get("sorting")
         times.extend(
             entry.get("value")
             for entry in (sorting if isinstance(sorting, list) else [])
-            if isinstance(entry, dict) and entry.get("id") in {"follow_date", "watch_date"}
+            if isinstance(entry, dict)
+            and entry.get("id") in {"follow_date", "watch_date", "watched_date"}
         )
-        # Midnight marks a date without a time, which two people could easily share.
-        records.update(
-            (item["uuid"], value)
-            for value in times
-            if isinstance(value, str) and re.search(r"T(?!00:00:00)\d\d:\d\d:\d\d", value)
-        )
+        for value in times:
+            normalized = _normalized_personal_time(value)
+            if normalized is not None:
+                records.add((uuid_value, normalized))
     return records
 
 

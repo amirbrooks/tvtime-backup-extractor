@@ -122,8 +122,9 @@ struct HelpView: View {
     heading("No TV Time backup found yet")
     if openedFolderHadNoBackup {
       Text(
-        "The folder you opened has no iPhone or iPad backup in it. Press Look Again, and then Open "
-          + "in the folder your Mac shows. That's where Mac backups are kept."
+        "The folder you opened has no iPhone or iPad backup in it. Press Look Again, then Open in "
+          + "the Backup folder your Mac shows. If it opens your home folder instead, there are no "
+          + "local backups on this Mac yet."
       )
     }
     Text("Is TV Time still on your iPhone or iPad?")
@@ -266,7 +267,9 @@ struct FoundBackupView: View {
 
         DisclosureGroup("Not the right one?") {
           VStack(alignment: .leading, spacing: 12) {
-            BackupListView(backups: others, onChoose: onChoose)
+            if !others.isEmpty {
+              BackupListView(backups: others, onChoose: onChoose)
+            }
             Button("Look in Another Folder…", action: onChooseFolder)
           }
           .padding(.top, 8)
@@ -540,6 +543,8 @@ struct RecoveryResultView: View {
             count(summary.analysis.episodeCacheUnique, "episodes found")
             count(summary.analysis.watchedMovies, "films watched")
             count(summary.analysis.movieWatchlist, "films saved")
+            count(summary.analysis.favoriteShows, "favorite shows")
+            count(summary.analysis.favoriteMovies, "favorite films")
             count(summary.analysis.watchEvents, "watch dates")
           }
         } else {
@@ -558,8 +563,8 @@ struct RecoveryResultView: View {
             }
             Text(
               "The tracker file is made for Suite TV's import page. It holds your shows, films, "
-                + "and favorites, and marks as watched only what was saved as watched. Anyone who "
-                + "has the file can read it."
+                + "and favorites, and marks only confirmed watches as watched. Anyone who has the "
+                + "file can read it."
             )
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -567,10 +572,21 @@ struct RecoveryResultView: View {
         }
 
         Text(
-          isBackup
-            ? "Keep your backup until you've checked that your shows look right."
-            : "Keep your original files until you've checked that your shows look right."
+          summary.analysis.hasRecoveredRecords
+            ? (isBackup
+              ? "Keep your backup until you've checked that your shows look right."
+              : "Keep your original files until you've checked that your shows look right.")
+            : (isBackup
+              ? "Keep your backup in case a newer version can read more from it."
+              : "Keep your original files until you've checked the reports.")
         )
+
+        Text(
+          "Reports open in your usual browser or viewer. Their names may appear in that app's "
+            + "history or Recent Items."
+        )
+        .font(.callout)
+        .foregroundStyle(.secondary)
 
         DisclosureGroup("All the reports") {
           VStack(alignment: .leading, spacing: 8) {
@@ -587,18 +603,12 @@ struct RecoveryResultView: View {
               .foregroundStyle(.secondary)
             }
             Button("Open the Text Version") { perform(onOpenMarkdown) }
-            Text(
-              "Reports open in your usual browser or viewer. Their names may appear in that app's "
-                + "history or Recent Items."
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
           }
           .padding(.top, 8)
           .frame(maxWidth: .infinity, alignment: .leading)
         }
         DisclosureGroup("All the counts, and how it was checked") {
-          RecoveryDetailsView(summary: summary)
+          RecoveryDetailsView(summary: summary, isBackup: isBackup)
             .padding(.top, 8)
         }
         HStack(spacing: 12) {

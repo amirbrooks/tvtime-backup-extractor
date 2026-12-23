@@ -21,7 +21,7 @@ password-gated helper must match that receipt before it creates output.
 BitLocker or Windows device encryption is recommended for the app container volume, because
 recovered reports are readable files. The app reads the state that File Explorer shows, so it needs
 no administrator rights. While encryption is off, paused, still running, or unknown, the app shows a
-warning and blocks recovery until the person confirms that someone with access to the drive could
+warning and blocks recovery until you confirm that someone with access to the drive could
 read the report. That confirmation is never saved, and it starts unticked for each new backup or
 file.
 Output stays under the packaged app's local container. Completion is accepted only after the app
@@ -47,9 +47,10 @@ checks.
 
 After validation, the result screen can open the offline HTML report, the PDF if one was made, or the
 canonical Markdown report. It can also show the file made for another tracker, or the private output
-folder. The app checks the whole result again before each of these. Opening a report can add its filename to browser/viewer
-history or Windows Recent Items. The app does not persist the selected source or completed-output
-path for a later session, and it never silently deletes incomplete or completed recovery output.
+folder. The app checks the whole result again before each of these. Opening a report can add its
+filename to browser/viewer history or Windows Recent Items. The app does not persist the selected
+source or completed-output path for a later session, and it never silently deletes incomplete or
+completed recovery output.
 Windows can remove packaged local data during uninstall, so copy any reports you want to keep before
 running the bundled removal script. The installer refuses to replace an existing alpha package.
 

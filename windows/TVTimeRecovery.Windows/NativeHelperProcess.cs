@@ -73,6 +73,7 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
         IntPtr attributeList = IntPtr.Zero;
         IntPtr handleList = IntPtr.Zero;
         IntPtr environment = IntPtr.Zero;
+        var attributeListInitialized = false;
         try
         {
             CreateAnonymousPipe(out controlRead, out controlWrite, childReads: true);
@@ -105,8 +106,10 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
             nuint attributeSize = 0;
             InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref attributeSize);
             attributeList = Marshal.AllocHGlobal((nint)attributeSize);
-            if (!InitializeProcThreadAttributeList(attributeList, 1, 0, ref attributeSize) ||
-                !UpdateProcThreadAttribute(
+            if (!InitializeProcThreadAttributeList(attributeList, 1, 0, ref attributeSize))
+                throw new Win32Exception();
+            attributeListInitialized = true;
+            if (!UpdateProcThreadAttribute(
                     attributeList,
                     0,
                     ProcThreadAttributeHandleList,
@@ -207,7 +210,7 @@ internal sealed class NativeHelperProcess : IAsyncDisposable
             process?.Dispose();
             if (attributeList != IntPtr.Zero)
             {
-                DeleteProcThreadAttributeList(attributeList);
+                if (attributeListInitialized) DeleteProcThreadAttributeList(attributeList);
                 Marshal.FreeHGlobal(attributeList);
             }
             if (handleList != IntPtr.Zero) Marshal.FreeHGlobal(handleList);

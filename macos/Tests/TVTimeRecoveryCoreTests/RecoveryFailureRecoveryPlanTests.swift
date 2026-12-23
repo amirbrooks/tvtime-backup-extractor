@@ -180,7 +180,6 @@ struct RecoveryFailureRecoveryPlanTests {
       "unsupported_schema_output_size",
       "unsupported_schema_accounts",
       "unsupported_schema_unreadable",
-      "unsupported_schema_error_replies",
       "unsupported_schema_unknown_data",
       "unsupported_schema_unknown_url_cache",
       "unsupported_schema_report",
@@ -194,6 +193,15 @@ struct RecoveryFailureRecoveryPlanTests {
       expectEqual(failure.userVisibleMessage, "Safe helper message", code)
       expectEqual(failure.userVisibleReferenceCode, code, code)
     }
+    let errorReplies = RecoveryFailure(
+      code: "unsupported_schema_error_replies",
+      message: "Safe helper message",
+      retryable: false
+    )
+    expectEqual(errorReplies.recoveryPlan.route, .chooseBackup)
+    expectEqual(errorReplies.recoveryPlan.title, "There's no watch history in this backup")
+    expectEqual(errorReplies.userVisibleMessage, "Safe helper message")
+    expectEqual(errorReplies.userVisibleReferenceCode, "unsupported_schema_error_replies")
   }
 
   @Test

@@ -31,6 +31,13 @@ public sealed partial class RecoveryResultView : UserControl, IScreen
         EmptyNote.Text = "TV Time's files were copied, but they held no shows, films, or watch dates." +
             (fromBackup ? " An older backup may have more." : string.Empty);
         EmptyNote.Visibility = Shown(!summary.HasRecords);
+        KeepOriginalNote.Text = summary.HasRecords
+            ? (fromBackup
+                ? "Keep your backup until you've checked that your shows look right."
+                : "Keep your original files until you've checked that your shows look right.")
+            : (fromBackup
+                ? "Keep your backup in case a newer version can read more from it."
+                : "Keep your original files until you've checked the reports.");
         SizeDifferences.IsOpen = summary.SizeDifferences > 0;
         MainActions.Visibility = Shown(summary.HasRecords);
         OpenPdfButton.Visibility = Shown(hasPdf);
@@ -41,7 +48,10 @@ public sealed partial class RecoveryResultView : UserControl, IScreen
         AddCount(summary.Episodes, "episodes found");
         AddCount(summary.FilmsWatched, "films watched");
         AddCount(summary.FilmsSaved, "films saved");
+        AddCount(summary.FavoriteShows, "favorite shows");
+        AddCount(summary.FavoriteFilms, "favorite films");
         AddCount(summary.WatchDates, "watch dates");
+        Counts.Visibility = Shown(Counts.Children.Count > 0);
 
         CountDetails.Children.Clear();
         AddDetail("Show records", summary.Shows);

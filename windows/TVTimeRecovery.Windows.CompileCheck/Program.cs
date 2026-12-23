@@ -114,8 +114,21 @@ internal static class CompileCheckProgram
             rejected += Rejects(output) ? 1 : 0;
             File.Delete(extraRaw);
 
-            Require(rejected == 7);
-            Console.WriteLine("Windows output validator: valid output accepted; 7 tamper cases rejected");
+            File.WriteAllText(marker, "{not json", Utf8WithoutBom);
+            try
+            {
+                using var accepted = RecoveryOutputValidator.ValidateCompletedOutput(output);
+                throw new InvalidOperationException("Malformed recovery_state.json was accepted.");
+            }
+            catch (RecoveryUserException error)
+            {
+                Require(error.ReferenceCode == "output_validation_failed");
+                rejected++;
+            }
+            File.WriteAllText(marker, canonicalMarker, Utf8WithoutBom);
+
+            Require(rejected == 8);
+            Console.WriteLine("Windows output validator: valid output accepted; 8 tamper cases rejected");
             return 0;
         }
         finally
@@ -327,6 +340,10 @@ internal static class CompileCheckProgram
         File.WriteAllBytes(Path.Combine(older, "Info.plist"), RepeatedTextPropertyList());
         Require(BackupCatalog.Find(new[] { older }).Single().TVTime == TVTimePresence.NotListed);
 
+        // A negative 8-byte binary count must be rejected as damaged, not treated as an empty list.
+        File.WriteAllBytes(Path.Combine(older, "Info.plist"), NegativeCountPropertyList());
+        Require(BackupCatalog.Find(new[] { older }).Single().TVTime == TVTimePresence.Unknown);
+
         Require(BackupCatalog.UsualFolders().Count == 2);
         Require(BackupCatalog.ProblemWith(new[] { folder, Path.Combine(folder, "missing") }) ==
             FolderProblem.None);
@@ -359,6 +376,34 @@ internal static class CompileCheckProgram
         stream.WriteByte(0x5F);
         WriteNumber(length);
         stream.Write(Enumerable.Repeat((byte)'a', length).ToArray());
+        var table = (int)stream.Position;
+        foreach (var offset in offsets) stream.Write(BigEndian(offset, 4));
+        stream.Write(new byte[] { 0, 0, 0, 0, 0, 0, 4, 1 });
+        stream.Write(BigEndian(offsets.Count, 8));
+        stream.Write(BigEndian(0, 8));
+        stream.Write(BigEndian(table, 8));
+        return stream.ToArray();
+
+        static byte[] BigEndian(long value, int size) =>
+            Enumerable.Range(0, size)
+                .Select(index => (byte)(value >> (8 * (size - 1 - index))))
+                .ToArray();
+    }
+
+    // {"Installed Applications": <array with malformed 8-byte count 0xFFFFFFFFFFFFFFFF>}
+    private static byte[] NegativeCountPropertyList()
+    {
+        using var stream = new MemoryStream();
+        var offsets = new List<int>();
+        void Begin() => offsets.Add((int)stream.Position);
+        stream.Write("bplist00"u8);
+        Begin();
+        stream.Write(new byte[] { 0xD1, 1, 2 });
+        Begin();
+        stream.Write(new byte[] { 0x5F, 0x10, 22 });
+        stream.Write("Installed Applications"u8);
+        Begin();
+        stream.Write(new byte[] { 0xAF, 0x13, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF });
         var table = (int)stream.Position;
         foreach (var offset in offsets) stream.Write(BigEndian(offset, 4));
         stream.Write(new byte[] { 0, 0, 0, 0, 0, 0, 4, 1 });

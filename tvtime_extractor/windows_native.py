@@ -355,7 +355,12 @@ def enable_long_paths() -> bool:
 
 
 def validate_component(name: str) -> str:
-    if not isinstance(name, str) or name in {"", ".", ".."} or not _SAFE_COMPONENT.fullmatch(name):
+    if (
+        not isinstance(name, str)
+        or name in {"", ".", ".."}
+        or not _SAFE_COMPONENT.fullmatch(name)
+        or len(name.encode("utf-16-le")) > 510
+    ):
         raise WindowsNativeError("A Windows capability path component was invalid.")
     return name
 

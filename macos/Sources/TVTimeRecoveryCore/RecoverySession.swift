@@ -100,12 +100,21 @@ extension RecoveryFailure {
           "Make sure the backup is complete and no backup or sync is running, then choose it again.",
         isCancellation: false
       )
+    case "unsupported_schema_error_replies":
+      RecoveryFailureRecoveryPlan(
+        route: .chooseBackup,
+        title: "There's no watch history in this backup",
+        primaryActionTitle: "Choose Another Backup",
+        guidance:
+          "This backup holds only error replies from TV Time. Try an older backup made before TV Time closed.",
+        isCancellation: false
+      )
     case "unsupported_schema", "unsupported_schema_table", "unsupported_schema_columns",
       "unsupported_schema_values", "unsupported_schema_text", "unsupported_schema_size",
       "unsupported_schema_complexity", "unsupported_schema_output_size",
       "unsupported_schema_accounts", "unsupported_schema_unreadable",
-      "unsupported_schema_error_replies", "unsupported_schema_unknown_data",
-      "unsupported_schema_unknown_url_cache", "unsupported_schema_report":
+      "unsupported_schema_unknown_data", "unsupported_schema_unknown_url_cache",
+      "unsupported_schema_report":
       RecoveryFailureRecoveryPlan(
         route: .chooseBackup,
         title: "We can't read this version of TV Time yet",
@@ -283,7 +292,7 @@ public final class RecoverySession {
   private var activeAction: RecoveryAction?
 
   @ObservationIgnored
-  private var isAcquisitionRoute = false
+  public private(set) var isAcquisitionRoute = false
 
   @ObservationIgnored
   private var destinationParentIdentity: DestinationDirectoryIdentity?
@@ -437,6 +446,8 @@ public final class RecoverySession {
     acknowledgeSensitiveOutput: Bool
   ) {
     guard !phase.isBusy, acknowledgeSensitiveOutput else { return }
+    retainedDestinationLease?.stop()
+    retainedDestinationLease = nil
     let source = sourceURL.standardizedFileURL
     let destination = appManagedDestinationParent.standardizedFileURL
     let output = freshOutputDirectory(in: destination)
@@ -833,22 +844,21 @@ public final class RecoverySession {
         )
         diagnostics.record(.milestone(.recovery, .completed))
         diagnostics.record(.milestone(.validation, .started))
-        let validator = acquisitionOutputValidator
-        let task = Task.detached(priority: .userInitiated) {
-          try validator(summary, outputDirectory)
-        }
-        validationTask = task
-        try await task.value
-        validationTask = nil
+        try await validateAcquisitionOutput(summary, beneath: outputDirectory)
         guard !cancellationSignalSent, case .validating = phase else {
           throw CancellationError()
         }
+        cancelPendingInterruptionRequests()
         phase = .acquisitionCompleted(summary)
         diagnostics.record(.milestone(.validation, .completed))
       } catch is CancellationError {
         failValidationCancellation()
       } catch {
-        failOutputValidation(error)
+        if cancellationSignalSent {
+          failValidationCancellation()
+        } else {
+          failOutputValidation(error)
+        }
       }
     case .failed(let failure):
       cancelPendingInterruptionRequests()
@@ -994,8 +1004,26 @@ public final class RecoverySession {
     beneath outputDirectory: URL
   ) async throws {
     let validator = recoveryOutputValidator
-    let task = Task.detached(priority: .userInitiated) {
+    try await runValidationTask {
       try validator(summary, outputDirectory)
+    }
+  }
+
+  private func validateAcquisitionOutput(
+    _ summary: AcquisitionRecoverySummary,
+    beneath outputDirectory: URL
+  ) async throws {
+    let validator = acquisitionOutputValidator
+    try await runValidationTask {
+      try validator(summary, outputDirectory)
+    }
+  }
+
+  private func runValidationTask(
+    _ work: @escaping @Sendable () throws -> Void
+  ) async throws {
+    let task = Task.detached(priority: .userInitiated) {
+      try work()
     }
     validationTask = task
     defer { validationTask = nil }

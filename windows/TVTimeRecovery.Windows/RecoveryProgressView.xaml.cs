@@ -37,6 +37,9 @@ public sealed partial class RecoveryProgressView : UserControl, IScreen
 
     internal void Begin(bool fromBackup)
     {
+        GuidanceNote.Text = fromBackup
+            ? "Leave this window open and keep the PC awake. Nothing in your backup changes."
+            : "Leave this window open and keep the PC awake. Nothing in your files changes.";
         _steps = fromBackup ? BackupSteps : FileSteps;
         _step = -1;
         _rows.Clear();
