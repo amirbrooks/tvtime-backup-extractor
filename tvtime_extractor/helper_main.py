@@ -9,7 +9,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from . import __version__
+from . import __version__, windows_native
 from .acquisition import AcquiredRecoveryResult, RecoverySourceKind, recover_acquired_source
 from .errors import ErrorCode, TVTimeError, is_insufficient_space_error
 from .models import (
@@ -383,6 +383,10 @@ def _safe_error_payload(error: BaseException) -> tuple[str, dict[str, object], i
 
 
 def main() -> int:
+    if os.name == "nt":
+        # A failure leaves the ordinary limit in place, and a deep path then stops recovery safely.
+        with suppress(OSError):
+            windows_native.enable_long_paths()
     set_private_umask()
     protocol_descriptor = os.dup(sys.stdout.fileno())
     null_descriptor = os.open(os.devnull, os.O_WRONLY)

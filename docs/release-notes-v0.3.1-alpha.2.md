@@ -42,7 +42,7 @@ encryption must protect the app's private output volume.
 
 The hosted release gate builds, installs, launch-smokes, removes, and reverifies the exact package.
 That does not prove every physical device, backup schema, filesystem, or UI path. Please report
-compatibility using synthetic steps and Safe Diagnostics codes only.
+compatibility using synthetic steps and reference codes only.
 
 ## Mac and Python
 
@@ -60,8 +60,8 @@ Recovery is local and offline. The application contains no network client, telem
 machine-learning feature, or WebView. Never upload a backup, export, database, report, output tree,
 marker, screenshot of recovered content, or debug trace.
 
-If the app stops, share only the fixed Safe Diagnostics codes and a synthetic description of the
-stage. Those codes do not contain paths, titles, identifiers, passwords, counts, or raw errors.
+If the app stops, share only the fixed reference code and a synthetic description of the
+stage. The code does not contain paths, titles, identifiers, passwords, counts, or raw errors.
 
 This project is independent and is not affiliated with or endorsed by TV Time, Apple, Google, or
 Microsoft.

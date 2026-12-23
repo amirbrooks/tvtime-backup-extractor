@@ -440,6 +440,14 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
         self.assertIn("build_windows_recovery_fixtures.py", native_job)
         self.assertIn("tvtime-extractor-helper.exe", native_job)
         self.assertIn("-- recover $helper $fixtures", native_job)
+        # Hosted images turn long paths on, which would hide a failure most PCs would show.
+        self.assertIn("-Name LongPathsEnabled -Value 0", native_job)
+        self.assertLess(
+            native_job.index("LongPathsEnabled"),
+            native_job.index("dotnet run"),
+        )
+        helper = self.read("tvtime_extractor/helper_main.py")
+        self.assertIn("windows_native.enable_long_paths()", helper)
         harness = self.read("windows/TVTimeRecovery.Windows.CompileCheck/Program.cs")
         self.assertIn("new RecoveryCoordinator(helper)", harness)
 

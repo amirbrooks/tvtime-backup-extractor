@@ -153,12 +153,13 @@ internal static class CompileCheckProgram
 
         using var cancelled = new CancellationTokenSource();
         var updates = 0;
+        var cancelledOutput = PrivateRecoveryStore.FreshOutput(fixtures);
         try
         {
             using var accepted = await recovery.RecoverAsync(
                 "tvtime_official_export",
                 Path.Combine(fixtures, "sources", "export.zip"),
-                PrivateRecoveryStore.FreshOutput(fixtures),
+                cancelledOutput,
                 string.Empty,
                 _ =>
                 {
@@ -172,7 +173,11 @@ internal static class CompileCheckProgram
         {
             Require(updates >= 2);
         }
-        Console.WriteLine("Windows app recovery: unsupported source refused; cancellation honored");
+        // By now the helper has exited or been ended, so nothing can still finish this recovery.
+        Require(!File.Exists(Path.Combine(
+            cancelledOutput, "TVTime-Extraction", "analysis", "recovery_state.json")));
+        Console.WriteLine(
+            "Windows app recovery: unsupported source refused; cancelled run left no completed report");
         return 0;
     }
 

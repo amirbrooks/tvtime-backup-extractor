@@ -87,7 +87,7 @@ removes it, checks certificate cleanup, and reverifies the ZIP.
 
 These checks establish a downloadable tester build. They do not prove every physical device,
 backup schema, NTFS configuration, or UI path. Keep compatibility reports synthetic and share only
-Safe Diagnostics codes.
+reference codes.
 
 ## iOS source
 

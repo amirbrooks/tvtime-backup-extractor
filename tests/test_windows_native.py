@@ -1197,6 +1197,45 @@ class WindowsNativeUnitTests(unittest.TestCase):
         require_ios_runtime.assert_not_called()
 
 
+class WindowsLongPathTests(unittest.TestCase):
+    """Drive the process switch against a stand-in block, never this process's own."""
+
+    def _enable(self, block: ctypes.Array[ctypes.c_ubyte], *, effective: bool = True) -> bool:
+        def enabled() -> int:
+            flag = block[windows_native.PROCESS_BLOCK_FLAGS_OFFSET]
+            return int(effective and bool(flag & windows_native.PROCESS_BLOCK_LONG_PATH_AWARE))
+
+        library = types.SimpleNamespace(
+            RtlAreLongPathsEnabled=enabled,
+            RtlGetCurrentPeb=lambda: ctypes.addressof(block),
+        )
+        with (
+            mock.patch.object(windows_native, "_require_windows"),
+            mock.patch.object(windows_native, "_dll", return_value=library),
+        ):
+            return windows_native.enable_long_paths()
+
+    def test_long_path_switch_changes_only_its_own_flag(self) -> None:
+        block = (ctypes.c_ubyte * 8)(1, 2, 3, 0x04, 5, 6, 7, 8)
+        self.assertTrue(self._enable(block))
+        self.assertEqual(bytes(block), bytes((1, 2, 3, 0x84, 5, 6, 7, 8)))
+
+    def test_long_path_switch_leaves_an_enabled_process_alone(self) -> None:
+        block = (ctypes.c_ubyte * 8)(1, 2, 3, 0x84, 5, 6, 7, 8)
+        self.assertTrue(self._enable(block))
+        self.assertEqual(bytes(block), bytes((1, 2, 3, 0x84, 5, 6, 7, 8)))
+
+    def test_long_path_switch_reports_when_windows_ignores_it(self) -> None:
+        self.assertFalse(self._enable((ctypes.c_ubyte * 8)(), effective=False))
+
+    def test_long_path_switch_accepts_windows_without_support(self) -> None:
+        with (
+            mock.patch.object(windows_native, "_require_windows"),
+            mock.patch.object(windows_native, "_dll", return_value=types.SimpleNamespace()),
+        ):
+            self.assertFalse(windows_native.enable_long_paths())
+
+
 @unittest.skipUnless(os.name == "nt", "real NTFS capability regression")
 class WindowsNativeNtfsTests(unittest.TestCase):
     def setUp(self) -> None:

@@ -189,7 +189,7 @@ public sealed partial class MainWindow : Window
         {
             StatusBar.Severity = InfoBarSeverity.Error;
             StatusBar.Title = "Recovery stopped safely";
-            StatusBar.Message = "No completed report was accepted, and your backup was not changed. Reference: unrecognized_failure";
+            StatusBar.Message = "No completed report was accepted. The app only reads your source and doesn't intentionally change it. Reference: unrecognized_failure";
             RecoveryDiagnostics.Record(RecoveryDiagnostic.UnrecognizedFailure);
         }
         finally
