@@ -89,7 +89,8 @@ struct BackupCatalogTests {
 
     let linkedParent = outside.appendingPathComponent("linked-parent")
     try FileManager.default.createSymbolicLink(at: linkedParent, withDestinationURL: outside)
-    expectTrue(try BackupCatalog.backups(at: linkedParent).isEmpty)
+    let linkedFound = try BackupCatalog.backups(at: linkedParent)
+    expectTrue(linkedFound.isEmpty)
   }
 
   private func makeRoot() throws -> URL {

@@ -274,7 +274,7 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
 
         harness = self.read("windows/TVTimeRecovery.Windows.CompileCheck/Program.cs")
         self.assertIn("ValidateCompletedOutput", harness)
-        self.assertIn("7 tamper cases rejected", harness)
+        self.assertIn("8 tamper cases rejected", harness)
 
         workflow = self.read(".github/workflows/ci.yml")
         native_job = workflow.split("  windows-native-compile:", 1)[1]
