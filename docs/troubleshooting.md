@@ -27,8 +27,9 @@ unofficial or ad-hoc build.
 
 ## The app says the backup folder is invalid
 
-Select the individual device-backup folder, not the parent folder named `Backup`. The selected folder
-must directly contain regular files named:
+If this Mac has one backup, you can choose the folder named `Backup`, and the app picks the backup
+inside it. If it has several, open the one you want first. An individual backup directly contains
+regular files named:
 
 ```text
 Manifest.plist

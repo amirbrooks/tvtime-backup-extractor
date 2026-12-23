@@ -9,7 +9,7 @@ for end users.
 > produced by `script/build_local_app.sh` remains ad-hoc signed for contributor use and is not a
 > substitute for the official release.
 
-The [published v0.3.0-alpha.1 prerelease](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.0-alpha.1)
+The [published v0.3.1-alpha.1 prerelease](https://github.com/amirbrooks/tvtime-backup-extractor/releases/tag/v0.3.1-alpha.1)
 includes signed and notarized Mac builds with the experimental Android and official-export source
 chooser. The current checkout is preparing the next alpha; v0.2.0 remains the stable release.
 
@@ -57,9 +57,9 @@ Do not move, rename, edit, clean, or duplicate the backup as part of recovery. T
 folder picker normally opens at the standard backup location and lets macOS grant access to the
 chosen folder.
 
-## Private candidate: Android and official exports
+## Test version: Android and official exports
 
-The local candidate adds a source selector for a supported legacy Android backup file, an already-
+The v0.3.1-alpha.1 test version adds a source selector for a supported legacy Android backup file, an already-
 preserved Android database folder, or an official TV Time ZIP/CSV export. The system picker grants
 only the selected source. The same sandboxed helper, app-managed destination, cancellation guard,
 completion marker, artifact hashes, and native output validator apply.
@@ -225,7 +225,7 @@ database, marker, screenshot of recovered content, or backup to an issue.
 ## CLI fallback on macOS
 
 The free CLI supports Python 3.10 through 3.13. It remains available for automation, Linux, and
-source-based workflows. Follow [Python CLI fallback](../README.md#python-cli-fallback) and use a
+source-based workflows. Follow [the command line guide](command-line.md) and use a
 fresh private output path.
 
 If Terminal reports **Operation not permitted** when reading MobileSync, follow

@@ -34,6 +34,8 @@ official-export recovery remain experimental.
 - Added a hosted Windows check that recovers invented sources, including a truly encrypted iPhone
   backup, through the app's own code.
 - Made the hosted Windows check wait for a real, responsive app window.
+- Rewrote the README around getting your data back, with the Mac downloads at the top. The command
+  line and the detail now have their own pages.
 
 See the [v0.3.1-alpha.2 release record](docs/release-v0.3.1-alpha.2.md) for the release gates and
 tester limits.
