@@ -18,8 +18,8 @@ final class WorkspaceActions {
     }
   }
 
-  func reveal(_ item: URL, within output: URL) throws {
-    try validate(item, within: output, expectedDirectory: true)
+  func revealFile(_ item: URL, within output: URL) throws {
+    try validate(item, within: output, expectedDirectory: false)
     NSWorkspace.shared.activateFileViewerSelecting([item])
   }
 

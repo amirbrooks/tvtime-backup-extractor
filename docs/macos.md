@@ -139,6 +139,16 @@ make a candidate public.
 
 ## 5. Run the guided recovery
 
+These steps are for the published version. The next version asks for less:
+
+1. Press **Find My TV Time Data**, then **Open** in the window your Mac shows. The app picks the newest
+   backup that lists TV Time, and lets you choose another.
+2. Type the backup password and tick the privacy line.
+3. Press **Get My Shows Back**, and keep the Mac awake.
+4. Press **See My Shows**, or show the file made for another tracker.
+
+In the published version:
+
 1. Select **Choose Backup…** and choose the individual device-backup folder.
 2. Wait while the app prepares private app-managed storage and scans the backup without modifying
    it.
