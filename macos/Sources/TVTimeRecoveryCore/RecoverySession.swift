@@ -20,7 +20,9 @@ public struct RecoveryFailureRecoveryPlan: Equatable, Sendable {
 
 extension RecoveryFailure {
   public var userVisibleMessage: String? {
-    guard hasKnownRecoveryPresentation else {
+    // The helper's sentence for this code suggests a newer backup. After the app closed, an older
+    // one is more likely to help, and the guidance already says so.
+    guard hasKnownRecoveryPresentation, code != "app_data_missing" else {
       return nil
     }
     let candidate = message.trimmingCharacters(in: .whitespacesAndNewlines)

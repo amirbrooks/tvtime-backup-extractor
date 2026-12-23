@@ -86,6 +86,7 @@ struct StartView: View {
 @MainActor
 struct HelpView: View {
   let topic: HelpTopic
+  var openedFolderHadNoBackup = false
   let onLookAgain: (() -> Void)?
   let onOpenTopic: ((HelpTopic) -> Void)?
   let onClose: () -> Void
@@ -119,6 +120,12 @@ struct HelpView: View {
   @ViewBuilder
   private var noBackup: some View {
     heading("No TV Time backup found yet")
+    if openedFolderHadNoBackup {
+      Text(
+        "The folder you opened has no iPhone or iPad backup in it. Press Look Again, and then Open "
+          + "in the folder your Mac shows. That's where Mac backups are kept."
+      )
+    }
     Text("Is TV Time still on your iPhone or iPad?")
     card("Yes, it's still there") {
       Text("Good. Don't delete it. Make a backup now:")
@@ -157,8 +164,8 @@ struct HelpView: View {
       Text(
         "Then you can start fresh. On the phone, open Settings, General, Transfer or Reset, "
           + "Reset, then Reset All Settings. Your apps and photos stay, but settings such as "
-          + "wallpaper and Home Screen layout go back to how they were at first. Then make a new "
-          + "encrypted backup."
+          + "wallpaper, Wi-Fi passwords, and Home Screen layout go back to how they were at first, "
+          + "and Apple Pay cards are removed. Then make a new encrypted backup."
       )
     }
   }
@@ -218,7 +225,7 @@ struct FoundBackupView: View {
           .font(.title.weight(.bold))
           .phaseHeading()
         if let selected {
-          BackupRow(candidate: selected)
+          BackupRow(candidate: selected, checkedDate: summary.backupDate)
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
@@ -259,13 +266,7 @@ struct FoundBackupView: View {
 
         DisclosureGroup("Not the right one?") {
           VStack(alignment: .leading, spacing: 12) {
-            ForEach(others) { candidate in
-              HStack {
-                BackupRow(candidate: candidate)
-                Spacer()
-                Button("Use This One") { onChoose(candidate) }
-              }
-            }
+            BackupListView(backups: others, onChoose: onChoose)
             Button("Look in Another Folder…", action: onChooseFolder)
           }
           .padding(.top, 8)
@@ -315,9 +316,33 @@ struct FoundBackupView: View {
   }
 }
 
+/// Every backup that was found, each with its own button.
+@MainActor
+struct BackupListView: View {
+  let backups: [BackupCandidate]
+  let onChoose: (BackupCandidate) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      ForEach(backups) { candidate in
+        let row = BackupRow(candidate: candidate)
+        HStack {
+          row
+          Spacer()
+          Button("Use This One") { onChoose(candidate) }
+            .accessibilityLabel("Use \(row.name). \(row.detail)")
+        }
+      }
+    }
+  }
+}
+
 @MainActor
 private struct BackupRow: View {
   let candidate: BackupCandidate
+  var checkedDate: String?
+
+  var name: String { candidate.deviceName ?? "iPhone or iPad backup" }
 
   var body: some View {
     HStack(spacing: 12) {
@@ -326,7 +351,7 @@ private struct BackupRow: View {
         .foregroundStyle(.tint)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
-        Text(candidate.deviceName ?? "iPhone or iPad backup")
+        Text(name)
           .fontWeight(.semibold)
         Text(detail)
           .font(.callout)
@@ -336,13 +361,19 @@ private struct BackupRow: View {
     .accessibilityElement(children: .combine)
   }
 
-  private var detail: String {
+  var detail: String {
     let date =
       candidate.backedUpAt.map {
-        "Backed up on \($0.formatted(date: .long, time: .omitted))"
-      } ?? "Backup date unknown"
+        "Backed up on \($0.formatted(date: .long, time: .shortened))"
+      } ?? checkedDate.flatMap { $0.isEmpty ? nil : "Backed up on \($0)" }
+      ?? "Backup date unknown"
+    switch candidate.readiness {
+    case .notEncrypted: return "\(date). It isn't encrypted, so the app can't read it."
+    case .unfinished: return "\(date). This backup didn't finish."
+    case .ready, .unknown: break
+    }
     return switch candidate.tvTime {
-    case .listed: "\(date). TV Time is in this one."
+    case .listed: "\(date). TV Time is listed in this one."
     case .notListed: "\(date). TV Time isn't listed in this one."
     case .unknown: "\(date)."
     }
@@ -364,6 +395,7 @@ private struct PreflightDetailsView: View {
       Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 9) {
         row("Backup files", summary.backupRegularFiles.formatted())
         row("Total backup size", byteCount(summary.backupLogicalBytes))
+        row("Backup's file list", byteCount(summary.manifestDatabaseBytes))
         row("Free space on this Mac", byteCount(summary.destinationFreeBytes))
         row("Space needed to begin", byteCount(summary.minimumWorkingBytes))
       }
@@ -436,6 +468,12 @@ struct RecoveryProgressView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.steps[currentStep])
+        if let current = progress.current, let total = progress.total, total > 0 {
+          Text("\(current.formatted()) of \(total.formatted())")
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+        }
       } else {
         Text(progress.message)
           .foregroundStyle(.secondary)
@@ -452,7 +490,7 @@ struct RecoveryProgressView: View {
     switch progress.stage {
     case "analysis": 1
     case "report": 2
-    case "validation": 3
+    case "validation", "complete": 3
     default: 0
     }
   }
@@ -475,6 +513,7 @@ struct RecoveryProgressView: View {
 @MainActor
 struct RecoveryResultView: View {
   let summary: any RecoveryResultSummary
+  let isBackup: Bool
   let hasVisualReport: Bool
   let hasPDFReport: Bool
   let onOpenVisualReport: () throws -> Void
@@ -490,7 +529,7 @@ struct RecoveryResultView: View {
       VStack(alignment: .leading, spacing: 22) {
         Text(
           summary.analysis.hasRecoveredRecords
-            ? "Your TV Time history is back" : "We couldn't find any shows in this backup"
+            ? "Your TV Time history is back" : "We couldn't find any TV Time shows"
         )
         .font(.largeTitle.weight(.bold))
         .phaseHeading()
@@ -501,11 +540,12 @@ struct RecoveryResultView: View {
             count(summary.analysis.episodeCacheUnique, "episodes found")
             count(summary.analysis.watchedMovies, "films watched")
             count(summary.analysis.movieWatchlist, "films saved")
+            count(summary.analysis.watchEvents, "watch dates")
           }
         } else {
           Text(
-            "TV Time's files were copied, but they held no shows, films, or watch dates. An older "
-              + "backup may have more."
+            "TV Time's files were copied, but they held no shows, films, or watch dates."
+              + (isBackup ? " An older backup may have more." : "")
           )
           .foregroundStyle(.secondary)
         }
@@ -517,18 +557,26 @@ struct RecoveryResultView: View {
               VStack(alignment: .leading, spacing: 8) { mainButtons }
             }
             Text(
-              "The tracker file is made for Suite TV's import page, and holds only episodes that "
-                + "your backup shows as watched. Anyone who has the file can read it."
+              "The tracker file is made for Suite TV's import page. It holds your shows, films, "
+                + "and favorites, and marks as watched only what was saved as watched. Anyone who "
+                + "has the file can read it."
             )
             .font(.callout)
             .foregroundStyle(.secondary)
           }
         }
 
-        Text("Keep your backup until you've checked that your shows look right.")
+        Text(
+          isBackup
+            ? "Keep your backup until you've checked that your shows look right."
+            : "Keep your original files until you've checked that your shows look right."
+        )
 
-        DisclosureGroup("Print it, or read it as text") {
+        DisclosureGroup("All the reports") {
           VStack(alignment: .leading, spacing: 8) {
+            if hasVisualReport {
+              Button("Open the Visual Report") { perform(onOpenVisualReport) }
+            }
             if hasPDFReport {
               Button("Open the PDF") { perform(onOpenPDFReport) }
             } else {
@@ -580,18 +628,22 @@ struct RecoveryResultView: View {
       .controlSize(.extraLarge)
   }
 
+  /// Leaves out a zero here. Every count, zero or not, is under the counts below.
+  @ViewBuilder
   private func count(_ value: Int, _ label: String) -> some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text(value.formatted())
-        .font(.system(size: 32, weight: .bold, design: .rounded))
-        .monospacedDigit()
-      Text(label)
-        .foregroundStyle(.secondary)
+    if value > 0 {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(value.formatted())
+          .font(.system(size: 32, weight: .bold, design: .rounded))
+          .monospacedDigit()
+        Text(label)
+          .foregroundStyle(.secondary)
+      }
+      .padding(14)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+      .accessibilityElement(children: .combine)
     }
-    .padding(14)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-    .accessibilityElement(children: .combine)
   }
 
   private func perform(_ action: () throws -> Void) {
