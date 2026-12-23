@@ -89,6 +89,7 @@ the [synthetic cross-platform checks](docs/synthetic-testing.md). Report a secur
 
 ## Good to know
 
-This project is independent. It isn't affiliated with or endorsed by TV Time or Apple, and those marks
-belong to their owners. Use it only with data you own or are allowed to access. It's released under the
-[MIT License](LICENSE), without warranty.
+Built and maintained by [Amir Brooks](https://amirbrooks.com.au) at
+[Operating Labs](https://operatinglabs.com.au). This project is independent. It isn't affiliated
+with or endorsed by TV Time or Apple, and those marks belong to their owners. Use it only with data
+you own or are allowed to access. It's released under the [MIT License](LICENSE), without warranty.

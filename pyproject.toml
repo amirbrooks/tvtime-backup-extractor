@@ -52,6 +52,8 @@ Documentation = "https://github.com/amirbrooks/tvtime-backup-extractor#readme"
 Changelog = "https://github.com/amirbrooks/tvtime-backup-extractor/blob/main/CHANGELOG.md"
 Issues = "https://github.com/amirbrooks/tvtime-backup-extractor/issues"
 Security = "https://github.com/amirbrooks/tvtime-backup-extractor/security/policy"
+Author = "https://amirbrooks.com.au"
+"Operating Labs" = "https://operatinglabs.com.au"
 
 [tool.setuptools.packages.find]
 include = ["tvtime_extractor*"]
