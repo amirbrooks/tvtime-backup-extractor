@@ -180,7 +180,7 @@ struct RecoveryErrorView: View {
           }
           .frame(maxWidth: 540)
         }
-        if failure.code == "unsupported_schema", let issue = Self.unsupportedLayoutIssue {
+        if failure.code.hasPrefix("unsupported_schema"), let issue = Self.unsupportedLayoutIssue {
           Link("Follow This Problem on GitHub", destination: issue)
         }
         Text("Error reference: \(failure.userVisibleReferenceCode)")
