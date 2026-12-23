@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from tvtime_extractor.analyze import MAXIMUM_ANALYSIS_SUMMARY_BYTES
+from tvtime_extractor.errors import ErrorCode
 from tvtime_extractor.integrity import MAXIMUM_INVENTORY_BYTES
 from tvtime_extractor.report import (
     _BOUND_ARTIFACTS,
@@ -385,6 +386,62 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
         self.assertIn("_mark_handle_for_deletion", native_cleanup)
         self.assertNotIn("unlink(", native_cleanup)
         self.assertNotIn("rmdir(", native_cleanup)
+
+    def test_helper_pipes_stay_synchronous(self) -> None:
+        source = self.read("windows/TVTimeRecovery.Windows/NativeHelperProcess.cs")
+        # CreatePipe handles are synchronous. FileStream throws when told otherwise, which stopped
+        # every recovery in the Windows app before the helper received a request.
+        self.assertEqual(source.count("new FileStream("), 3)
+        self.assertEqual(source.count("isAsync: false"), 3)
+        self.assertNotIn("isAsync: true", source)
+        cancel = source.split("public async Task CancelAsync()", 1)[1]
+        cancel = cancel.split("private async Task<string?> ReadBoundedLineAsync", 1)[0]
+        self.assertLess(cancel.index("SendControlAsync"), cancel.index("TerminateProcess"))
+
+    def test_drive_protection_check_works_for_a_standard_user(self) -> None:
+        source_root = ROOT / "windows" / "TVTimeRecovery.Windows"
+        production = "\n".join(
+            path.read_text(encoding="utf-8") for path in sorted(source_root.glob("*.cs"))
+        )
+        self.assertNotIn("manage-bde.exe", production)
+        protection = self.read("windows/TVTimeRecovery.Windows/DriveProtection.cs")
+        self.assertIn('"System.Volume.BitLockerProtection"', protection)
+        self.assertEqual(protection.count("=> DriveProtectionState.On,"), 1)
+        self.assertIn("1 => DriveProtectionState.On,", protection)
+        self.assertIn("_ => DriveProtectionState.Unknown,", protection)
+        main_window = self.read("windows/TVTimeRecovery.Windows/MainWindow.xaml.cs")
+        recover = main_window.split("private async void Recover_Click", 1)[1]
+        self.assertLess(
+            recover.index("ShowDriveProblem()"),
+            recover.index("BackupPassword.Password = string.Empty;"),
+        )
+
+    def test_direct_win32_opens_accept_long_paths(self) -> None:
+        for relative in ("NativeHelperProcess.cs", "PinnedRecoveryFile.cs"):
+            with self.subTest(source=relative):
+                source = self.read(f"windows/TVTimeRecovery.Windows/{relative}")
+                self.assertIn("WindowsExtendedPath.For(", source)
+
+    def test_every_engine_failure_has_a_windows_message(self) -> None:
+        coordinator = self.read("windows/TVTimeRecovery.Windows/RecoveryCoordinator.cs")
+        messages = coordinator.split("internal static RecoveryUserException SafeFailure", 1)[1]
+        harness = self.read("windows/TVTimeRecovery.Windows.CompileCheck/Program.cs")
+        for code in ErrorCode:
+            if code is ErrorCode.CANCELLED:
+                self.assertIn('type == "cancelled"', coordinator)
+                continue
+            with self.subTest(code=code.value):
+                self.assertIn(f'"{code.value}" =>', messages)
+                self.assertIn(f'"{code.value}"', harness)
+
+    def test_ci_recovers_through_the_windows_app_code(self) -> None:
+        workflow = self.read(".github/workflows/ci.yml")
+        native_job = workflow.split("  windows-native-compile:", 1)[1].split("  macos-app:", 1)[0]
+        self.assertIn("build_windows_recovery_fixtures.py", native_job)
+        self.assertIn("tvtime-extractor-helper.exe", native_job)
+        self.assertIn("-- recover $helper $fixtures", native_job)
+        harness = self.read("windows/TVTimeRecovery.Windows.CompileCheck/Program.cs")
+        self.assertIn("new RecoveryCoordinator(helper)", harness)
 
     def test_native_ui_does_not_persist_source_access_or_swallow_fatal_errors(self) -> None:
         main_window = self.read("windows/TVTimeRecovery.Windows/MainWindow.xaml.cs")

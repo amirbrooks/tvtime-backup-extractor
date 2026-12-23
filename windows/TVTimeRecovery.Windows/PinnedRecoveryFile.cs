@@ -142,7 +142,7 @@ internal sealed class PinnedRecoveryFile : IDisposable
         string path, uint access, uint share, uint flags)
     {
         var handle = CreateFileW(
-            path,
+            WindowsExtendedPath.For(path),
             access,
             share,
             IntPtr.Zero,

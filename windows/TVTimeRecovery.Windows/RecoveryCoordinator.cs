@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Windows.Storage;
 
@@ -33,11 +34,26 @@ internal sealed class RecoveryUserException : Exception
     public string SafeMessage { get; }
     public RecoveryDiagnostic Diagnostic { get; }
 
-    public RecoveryUserException(string safeMessage, RecoveryDiagnostic diagnostic)
+    // A fixed code that a person can quote in a support request. It never holds a private value.
+    public string ReferenceCode { get; }
+
+    public RecoveryUserException(
+        string safeMessage,
+        RecoveryDiagnostic diagnostic,
+        string? referenceCode = null)
         : base("A privacy-safe recovery error occurred.")
     {
         SafeMessage = safeMessage;
         Diagnostic = diagnostic;
+        ReferenceCode = referenceCode ?? diagnostic switch
+        {
+            RecoveryDiagnostic.DestinationUnencrypted => "destination_unencrypted",
+            RecoveryDiagnostic.BackupRejected => "backup_rejected",
+            RecoveryDiagnostic.OutputValidationFailed => "output_validation_failed",
+            RecoveryDiagnostic.LocalHelperError => "local_helper_error",
+            RecoveryDiagnostic.RecoveryCancelled => "cancelled",
+            _ => "unrecognized_failure",
+        };
     }
 }
 
@@ -71,16 +87,27 @@ internal sealed class ValidatedRecoveryOutput : IDisposable
 
 internal static class PrivateRecoveryStore
 {
+    public static string? DriveProblem()
+    {
+        var state = DriveProtectionState.Unknown;
+        try
+        {
+            var drive = Path.GetPathRoot(ApplicationData.Current.LocalFolder.Path);
+            if (!string.IsNullOrWhiteSpace(drive)) state = DriveProtection.Read(drive);
+        }
+        catch (Exception)
+        {
+            // The window asks this question as it opens, so a failed lookup must refuse recovery
+            // rather than close the app.
+        }
+        return DriveProtection.Problem(state);
+    }
+
     public static string RequireEncryptedParent()
     {
         var root = ApplicationData.Current.LocalFolder.Path;
-        var drive = Path.GetPathRoot(root);
-        if (string.IsNullOrWhiteSpace(drive) || !BitLockerProtection.IsEnabled(drive))
-        {
-            throw new RecoveryUserException(
-                "Windows device encryption or BitLocker protection is not active. Enable it before recovering private data.",
-                RecoveryDiagnostic.DestinationUnencrypted);
-        }
+        if (DriveProblem() is { } problem)
+            throw new RecoveryUserException(problem, RecoveryDiagnostic.DestinationUnencrypted);
         var parent = Path.Combine(root, "Private Recoveries");
         Directory.CreateDirectory(parent);
         var attributes = File.GetAttributes(parent);
@@ -95,53 +122,26 @@ internal static class PrivateRecoveryStore
 
     public static string FreshOutput(string parent)
     {
-        return Path.Combine(parent, $"Recovery-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
-    }
-}
-
-internal static class BitLockerProtection
-{
-    public static bool IsEnabled(string drive)
-    {
-        var systemRoot = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        var executable = Path.Combine(systemRoot, "System32", "manage-bde.exe");
-        if (!File.Exists(executable))
-        {
-            return false;
-        }
-        try
-        {
-            using var process = Process.Start(new ProcessStartInfo
-            {
-                FileName = executable,
-                ArgumentList = { "-status", drive, "-protectionaserrorlevel" },
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            });
-            if (process is null) return false;
-            process.OutputDataReceived += static (_, _) => { };
-            process.ErrorDataReceived += static (_, _) => { };
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-            if (!process.WaitForExit(10_000))
-            {
-                process?.Kill(entireProcessTree: true);
-                return false;
-            }
-            return process.ExitCode == 0;
-        }
-        catch
-        {
-            return false;
-        }
+        // Keep this name short. Recovered files sit deep below it, and Windows limits path length.
+        var suffix = Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
+        return Path.Combine(parent, $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{suffix}");
     }
 }
 
 internal sealed class RecoveryCoordinator
 {
     private const int ProtocolVersion = 3;
+    private readonly string _helper;
+
+    public RecoveryCoordinator()
+        : this(Path.Combine(AppContext.BaseDirectory, "Helpers", "tvtime-helper.exe"))
+    {
+    }
+
+    internal RecoveryCoordinator(string helper)
+    {
+        _helper = helper;
+    }
 
     public async Task<ValidatedRecoveryOutput> RecoverAsync(
         string sourceKind,
@@ -159,7 +159,7 @@ internal sealed class RecoveryCoordinator
                 "The selected recovery source is not supported by this private installation.",
                 RecoveryDiagnostic.BackupRejected);
         }
-        var helper = Path.Combine(AppContext.BaseDirectory, "Helpers", "tvtime-helper.exe");
+        var helper = _helper;
         if (!File.Exists(helper))
         {
             throw new RecoveryUserException(
@@ -353,27 +353,61 @@ internal sealed class RecoveryCoordinator
                     await helper.WaitForSuccessfulExitAsync();
                     return completion;
                 }
-                else if (type is "failed" or "cancelled")
+                else if (type == "cancelled")
+                {
+                    throw new OperationCanceledException(cancellationToken);
+                }
+                else if (type == "failed")
                 {
                     var code = root.GetProperty("payload").GetProperty("code").GetString();
                     throw SafeFailure(code);
                 }
             }
         }
+        cancellationToken.ThrowIfCancellationRequested();
         throw new RecoveryUserException(
             "The private helper ended before recovery completed.",
             RecoveryDiagnostic.LocalHelperError);
     }
 
-    private static RecoveryUserException SafeFailure(string? code)
+    internal static RecoveryUserException SafeFailure(string? code)
     {
+        // Every code the shared recovery engine can send has its own plain message here. Anything
+        // else stays unrecognized, so an unexpected value is never shown.
         return code switch
         {
-            "backup_unencrypted" => new("The selected Apple backup is not encrypted.", RecoveryDiagnostic.BackupRejected),
-            "backup_unfinished" => new("The selected Apple backup is not marked finished.", RecoveryDiagnostic.BackupRejected),
-            "backup_password_rejected" => new("The encrypted backup password was not accepted.", RecoveryDiagnostic.BackupRejected),
-            "cancelled" => new("Recovery was cancelled and incomplete output was preserved.", RecoveryDiagnostic.RecoveryCancelled),
-            _ => new("Recovery stopped safely before a completed report was accepted.", RecoveryDiagnostic.LocalHelperError),
+            "invalid_input" => Rejected(
+                "One of the selections didn't pass a safety check. Choose the source again.", code),
+            "insufficient_space" => Rejected(
+                "This PC doesn't have enough free space. Free some up, then try again.", code),
+            "output_exists" => Rejected(
+                "The private folder for this recovery was already in use. Try again to get a new one.", code),
+            "unsafe_path" => Rejected(
+                "The source must be in an ordinary folder on this PC, outside OneDrive, shared folders, and code projects.", code),
+            "backup_unencrypted" => Rejected(
+                "This backup isn't encrypted. Turn on local backup encryption in Apple Devices or iTunes, back up again, then choose the new backup.", code),
+            "backup_unfinished" => Rejected(
+                "This backup didn't finish. Let Apple Devices or iTunes complete it, then choose it again.", code),
+            "app_data_missing" => Rejected(
+                "This backup doesn't contain TV Time data. Choose one made while TV Time was still on the phone.", code),
+            "source_changed" => Rejected(
+                "The source changed while it was being read. Wait for any backup or sync to finish, then try again.", code),
+            "unsupported_schema" => Rejected(
+                "This version can't read this TV Time data yet. Keep your backup and check for a newer version.", code),
+            "backup_password_rejected" => Rejected(
+                "That password didn't unlock the backup. Use the password set for local backups, not your Apple Account password or phone passcode.", code),
+            "partial_extraction" => new(
+                "Some TV Time files couldn't be copied, so no report was made.",
+                RecoveryDiagnostic.LocalHelperError, code),
+            "recovery_failed" => new(
+                "Recovery stopped safely before a completed report was accepted.",
+                RecoveryDiagnostic.LocalHelperError, code),
+            _ => new(
+                "Recovery stopped safely before a completed report was accepted.",
+                RecoveryDiagnostic.UnrecognizedFailure),
         };
     }
+
+    private static RecoveryUserException Rejected(string message, string code) =>
+        new(message, RecoveryDiagnostic.BackupRejected, code);
 }

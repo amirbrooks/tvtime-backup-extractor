@@ -7,8 +7,13 @@ namespace TVTimeRecovery.Windows;
 internal static class CompileCheckProgram
 {
     private static readonly UTF8Encoding Utf8WithoutBom = new(false, true);
-    public static int Main()
+    public static async Task<int> Main(string[] arguments)
     {
+        if (arguments is ["recover", var helper, var fixtures])
+            return await RecoverFixturesAsync(helper, fixtures);
+        if (arguments.Length != 0) return 2;
+        RequireFailureMessages();
+        RequireDriveProtectionRules();
         var temporaryRoot = Path.Combine(
             Path.GetTempPath(), $"tvtime-windows-validator-{Guid.NewGuid():N}");
         Directory.CreateDirectory(temporaryRoot);
@@ -28,6 +33,17 @@ internal static class CompileCheckProgram
                 Require(File.Exists(accepted.HtmlReport));
             }
             RequireCancellation(output);
+
+            // The app keeps results inside its own package folder, where recovered files can pass
+            // the 260-character limit of an ordinary Win32 path.
+            var deepRoot = Path.Combine(temporaryRoot, new string('d', 90), new string('e', 90));
+            Directory.CreateDirectory(deepRoot);
+            var deepOutput = CreateValidOutput(deepRoot);
+            using (var accepted = RecoveryOutputValidator.ValidateCompletedOutput(deepOutput))
+            {
+                Require(accepted.MarkdownReport.Length > 260);
+                Require(File.Exists(accepted.MarkdownReport));
+            }
 
             var rejected = 0;
             var analysis = Path.Combine(output, "TVTime-Extraction", "analysis");
@@ -96,6 +112,97 @@ internal static class CompileCheckProgram
                     "tvtime-windows-validator-", StringComparison.Ordinal))
                 Directory.Delete(temporaryRoot, recursive: true);
         }
+    }
+
+    // Runs the app's own coordinator, process launch, pipes, and validator against the real
+    // recovery engine with invented sources.
+    private static async Task<int> RecoverFixturesAsync(string helper, string fixtures)
+    {
+        var recovery = new RecoveryCoordinator(helper);
+        foreach (var (kind, name) in new[]
+        {
+            ("tvtime_official_export", "export.zip"),
+            ("android_legacy_backup", "android.ab"),
+            ("android_preserved_snapshot", "snapshot"),
+        })
+        {
+            var output = PrivateRecoveryStore.FreshOutput(fixtures);
+            using var accepted = await recovery.RecoverAsync(
+                kind, Path.Combine(fixtures, "sources", name), output, string.Empty,
+                static _ => { }, CancellationToken.None);
+            Require(File.Exists(accepted.MarkdownReport));
+            Require(File.Exists(accepted.HtmlReport));
+            Console.WriteLine($"Windows app recovery completed: {kind}");
+        }
+
+        try
+        {
+            using var accepted = await recovery.RecoverAsync(
+                "android_legacy_backup",
+                Path.Combine(fixtures, "sources", "android-encrypted.ab"),
+                PrivateRecoveryStore.FreshOutput(fixtures),
+                string.Empty,
+                static _ => { },
+                CancellationToken.None);
+            throw new InvalidOperationException("An unsupported synthetic source was accepted.");
+        }
+        catch (RecoveryUserException error)
+        {
+            Require(error.ReferenceCode == "unsupported_schema");
+        }
+
+        using var cancelled = new CancellationTokenSource();
+        var updates = 0;
+        try
+        {
+            using var accepted = await recovery.RecoverAsync(
+                "tvtime_official_export",
+                Path.Combine(fixtures, "sources", "export.zip"),
+                PrivateRecoveryStore.FreshOutput(fixtures),
+                string.Empty,
+                _ =>
+                {
+                    // The second update comes from the running helper, not from the app.
+                    if (++updates == 2) cancelled.Cancel();
+                },
+                cancelled.Token);
+            throw new InvalidOperationException("A cancelled synthetic recovery was accepted.");
+        }
+        catch (OperationCanceledException)
+        {
+            Require(updates >= 2);
+        }
+        Console.WriteLine("Windows app recovery: unsupported source refused; cancellation honored");
+        return 0;
+    }
+
+    private static void RequireFailureMessages()
+    {
+        foreach (var code in new[]
+        {
+            "invalid_input", "insufficient_space", "output_exists", "unsafe_path",
+            "backup_unencrypted", "backup_unfinished", "app_data_missing", "source_changed",
+            "unsupported_schema", "backup_password_rejected", "partial_extraction",
+            "recovery_failed",
+        })
+        {
+            var failure = RecoveryCoordinator.SafeFailure(code);
+            Require(failure.ReferenceCode == code && failure.SafeMessage.Length > 0);
+        }
+        Require(
+            RecoveryCoordinator.SafeFailure("synthetic-private-value").ReferenceCode ==
+            "unrecognized_failure");
+    }
+
+    private static void RequireDriveProtectionRules()
+    {
+        Require(DriveProtection.Problem(DriveProtection.FromPropertyValue(1)) is null);
+        foreach (var value in new[] { -1, 0, 2, 3, 4, 5, 6, 7, 8 })
+            Require(DriveProtection.Problem(DriveProtection.FromPropertyValue(value)) is not null);
+        // Hosted runners rarely have BitLocker. This proves the lookup itself runs without
+        // administrator rights and without throwing.
+        var systemDrive = Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\";
+        Console.WriteLine($"Drive protection lookup returned: {DriveProtection.Read(systemDrive)}");
     }
 
     private static void RequireArtifactContractLimits()

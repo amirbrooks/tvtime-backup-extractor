@@ -7,7 +7,9 @@ before a tag or public asset is created. v0.2.0 remains the latest stable releas
 v0.3.1-alpha.1 stays available as the previous alpha.
 
 This candidate exists to replace the v0.3.1-alpha.1 Windows download. That build came from commit
-`7ffbcaf`, before the app-startup fix in pull request 20. No recovery features change.
+`7ffbcaf`, before the app-startup fix in pull request 20. That build also could not run a recovery
+from the app window: its helper pipes were opened in a mode they do not support, and its
+drive-encryption check needed administrator rights. No recovery routes are added.
 
 The planned artifact set contains:
 
@@ -50,10 +52,13 @@ or debug trace.
 4. Verify exact signed MSIX membership, the bound notice set, public certificate, block map,
    manifest, checksums, and absence of private build paths or signing keys. Keep the final
    binary-to-component inventory listed as an alpha limitation.
-5. Install, launch-smoke, remove, and reverify the Windows bundle on a hosted Windows x64 runner.
+5. Install, launch-smoke, remove, and reverify the Windows bundle on a hosted Windows x64 runner,
+   and recover the invented sources through the app's own code.
 6. Build, sign, notarize, staple, Gatekeeper-assess, and reverify both Mac DMGs.
-7. Build and verify the Python wheel and source archive from the same commit.
-8. Upload the complete set to a draft prerelease, download every asset into a fresh directory, and
+7. On one real PC with drive encryption on, install the candidate and recover an invented source
+   from the app window. Hosted runners do not have drive encryption, so they cannot show this step.
+8. Build and verify the Python wheel and source archive from the same commit.
+9. Upload the complete set to a draft prerelease, download every asset into a fresh directory, and
    repeat the applicable checks before publication.
 
 ## Publication sequence
