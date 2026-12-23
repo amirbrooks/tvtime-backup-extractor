@@ -12,6 +12,8 @@ no new recovery features. Windows, Android, and official-export recovery remain 
 - Fixed Android archive, preserved-snapshot, and official-export recovery failing to finish on
   Windows.
 - Made the hosted Windows check wait for a real, responsive app window.
+- Rewrote the README around getting your data back, with the Mac downloads at the top. The command
+  line and the detail now have their own pages.
 
 See the [v0.3.1-alpha.2 release record](docs/release-v0.3.1-alpha.2.md) for the release gates and
 tester limits.
