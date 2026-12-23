@@ -49,9 +49,10 @@ Finder backups are normally under:
 
 Each child of that folder represents a device backup. When the parent contains exactly one valid
 completed backup, the app accepts the parent and selects that backup automatically. When several
-backups exist, open the intended child before choosing it; **Manage Backups → Show in Finder** is the
-safest way to identify the correct one. An individual backup contains regular `Manifest.plist` and
-`Manifest.db` files, but ordinary users do not need to inspect those files manually.
+backups exist, open the intended child before choosing it, or in the next version choose it from the
+list the app shows; **Manage Backups → Show in Finder** is the safest way to identify the correct
+one. An individual backup contains regular `Manifest.plist` and `Manifest.db` files, but ordinary
+users do not need to inspect those files manually.
 
 Do not move, rename, edit, clean, or duplicate the backup as part of recovery. The app's system
 folder picker normally opens at the standard backup location and lets macOS grant access to the
@@ -139,14 +140,6 @@ make a candidate public.
 
 ## 5. Run the guided recovery
 
-These steps are for the published version. The next version asks for less:
-
-1. Press **Find My TV Time Data**, then **Open** in the window your Mac shows. The app picks the newest
-   backup that lists TV Time, and lets you choose another.
-2. Type the backup password and tick the privacy line.
-3. Press **Get My Shows Back**, and keep the Mac awake.
-4. Press **See My Shows**, or show the file made for another tracker.
-
 In the published version:
 
 1. Select **Choose Backup…** and choose the individual device-backup folder.
@@ -158,6 +151,14 @@ In the published version:
    plaintext on this Mac.
 5. Enter the encrypted-backup password in the secure field and select **Start Recovery**. The app
    rechecks local/cloud policy and directory identity immediately before it starts.
+
+The next version asks for less:
+
+1. Press **Find My TV Time Data**, then **Open** in the window your Mac shows. The app picks the newest
+   backup that lists TV Time, and lets you choose another.
+2. Type the backup password and tick the privacy line.
+3. Press **Get My Shows Back**, and keep the Mac awake.
+4. Press **See My Shows**, or show the file made for another tracker.
 
 The password is sent only to the bundled local helper and is not intentionally persisted. The field
 is cleared when recovery starts. The app and helper do not contact TV Time or Apple network services.

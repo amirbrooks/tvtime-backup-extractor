@@ -10,18 +10,36 @@ public struct BackupCandidate: Identifiable, Equatable, Sendable {
     case unknown
   }
 
+  /// What the backup says about itself. Recovery refuses the last two, so they are tried last.
+  public enum Readiness: Equatable, Sendable {
+    case ready
+    case unknown
+    case notEncrypted
+    case unfinished
+
+    public var canBeRead: Bool { self == .ready || self == .unknown }
+  }
+
   public let url: URL
   public let deviceName: String?
   public let backedUpAt: Date?
   public let tvTime: AppPresence
+  public let readiness: Readiness
 
   public var id: URL { url }
 
-  public init(url: URL, deviceName: String?, backedUpAt: Date?, tvTime: AppPresence) {
+  public init(
+    url: URL,
+    deviceName: String?,
+    backedUpAt: Date?,
+    tvTime: AppPresence,
+    readiness: Readiness = .unknown
+  ) {
     self.url = url
     self.deviceName = deviceName
     self.backedUpAt = backedUpAt
     self.tvTime = tvTime
+    self.readiness = readiness
   }
 }
 
@@ -53,6 +71,9 @@ public enum BackupCatalog {
 
   static func sorted(_ candidates: [BackupCandidate]) -> [BackupCandidate] {
     candidates.sorted { left, right in
+      if left.readiness.canBeRead != right.readiness.canBeRead {
+        return left.readiness.canBeRead
+      }
       let leftRank = rank(left.tvTime)
       let rightRank = rank(right.tvTime)
       if leftRank != rightRank {
@@ -75,9 +96,28 @@ public enum BackupCatalog {
     }
   }
 
+  private static func readiness(of url: URL) -> BackupCandidate.Readiness {
+    let encrypted = propertyList(named: "Manifest.plist", in: url)?["IsEncrypted"] as? Bool
+    if encrypted == false {
+      return .notEncrypted
+    }
+    let state = propertyList(named: "Status.plist", in: url)?["SnapshotState"] as? String
+    if let state, state.trimmingCharacters(in: .whitespaces).lowercased() != "finished" {
+      return .unfinished
+    }
+    return encrypted == nil || state == nil ? .unknown : .ready
+  }
+
   private static func candidate(at url: URL) -> BackupCandidate {
+    let readiness = Self.readiness(of: url)
     guard let information = propertyList(named: "Info.plist", in: url) else {
-      return BackupCandidate(url: url, deviceName: nil, backedUpAt: nil, tvTime: .unknown)
+      return BackupCandidate(
+        url: url,
+        deviceName: nil,
+        backedUpAt: nil,
+        tvTime: .unknown,
+        readiness: readiness
+      )
     }
     let presence: BackupCandidate.AppPresence
     if let applications = information["Installed Applications"] as? [String] {
@@ -89,7 +129,8 @@ public enum BackupCatalog {
       url: url,
       deviceName: displayName(information["Device Name"] as? String),
       backedUpAt: information["Last Backup Date"] as? Date,
-      tvTime: presence
+      tvTime: presence,
+      readiness: readiness
     )
   }
 

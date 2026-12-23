@@ -33,7 +33,7 @@ final class FolderPicker {
     }
     do {
       try validateDirectory(selected)
-      return try findBackups(at: selected)
+      return try await findBackups(at: selected)
     } catch {
       diagnostics.record(.failure(.backupPicker, diagnosticFailure(for: error)))
       throw error
@@ -132,12 +132,15 @@ final class FolderPicker {
     }
   }
 
-  private func findBackups(at selected: URL) throws -> [BackupCandidate] {
+  private func findBackups(at selected: URL) async throws -> [BackupCandidate] {
     let backups: [BackupCandidate]
     do {
-      backups = try BackupCatalog.backups(at: selected)
+      // An external drive can be slow, so keep the window responsive while it is read.
+      backups = try await Task.detached(priority: .userInitiated) {
+        try BackupCatalog.backups(at: selected)
+      }.value
     } catch {
-      throw FolderPickerError.invalidBackup
+      throw FolderPickerError.unreadableDirectory
     }
     guard !backups.isEmpty else {
       throw FolderPickerError.invalidBackup

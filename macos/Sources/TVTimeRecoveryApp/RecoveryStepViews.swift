@@ -124,7 +124,9 @@ struct CancellingView: View {
 @MainActor
 struct RecoveryErrorView: View {
   let failure: RecoveryFailure
+  let otherBackups: [BackupCandidate]
   let troubleshootingReport: RecoveryTroubleshootingReport
+  let onChooseBackup: (BackupCandidate) -> Void
   let onPrimaryAction: () -> Void
   let onStartOver: () -> Void
   let canRevealOutput: Bool
@@ -166,6 +168,15 @@ struct RecoveryErrorView: View {
               .textSelection(.enabled)
           } label: {
             Label("What happened", systemImage: "info.circle")
+          }
+          .frame(maxWidth: 540)
+        }
+        if !otherBackups.isEmpty {
+          GroupBox {
+            BackupListView(backups: otherBackups, onChoose: onChooseBackup)
+              .padding(8)
+          } label: {
+            Label("Try another backup you have", systemImage: "iphone")
           }
           .frame(maxWidth: 540)
         }

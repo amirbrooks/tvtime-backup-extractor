@@ -35,6 +35,25 @@ struct BackupCatalogTests {
   }
 
   @Test
+  func testBackupsThatCannotBeReadComeLast() throws {
+    let root = try makeRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let app = "com.tozelabs.tvshowtime"
+    _ = try makeBackup("unencrypted", in: root, day: 9, apps: [app], encrypted: false)
+    _ = try makeBackup("interrupted", in: root, day: 8, apps: [app], state: "uploading")
+    _ = try makeBackup("complete", in: root, day: 2, apps: [app], encrypted: true)
+    _ = try makeBackup("without-app", in: root, day: 1, apps: [], encrypted: true)
+
+    let found = try BackupCatalog.backups(at: root)
+
+    expectEqual(
+      found.map(\.url.lastPathComponent),
+      ["complete", "without-app", "unencrypted", "interrupted"]
+    )
+    expectEqual(found.map(\.readiness), [.ready, .ready, .notEncrypted, .unfinished])
+  }
+
+  @Test
   func testAnUnreadableAppListNeverHidesABackup() throws {
     let root = try makeRoot()
     defer { try? FileManager.default.removeItem(at: root) }
@@ -80,24 +99,30 @@ struct BackupCatalogTests {
     _ name: String,
     in root: URL,
     day: Double = 1,
-    apps: [String]?
+    apps: [String]?,
+    encrypted: Bool = true,
+    state: String = "finished"
   ) throws -> URL {
     let backup = root.appendingPathComponent(name, isDirectory: true)
     try FileManager.default.createDirectory(at: backup, withIntermediateDirectories: false)
-    for file in ["Manifest.plist", "Manifest.db"] {
-      try Data("synthetic".utf8).write(to: backup.appendingPathComponent(file))
-    }
+    try Data("synthetic".utf8).write(to: backup.appendingPathComponent("Manifest.db"))
+    try writePropertyList(["IsEncrypted": encrypted], to: "Manifest.plist", in: backup)
+    try writePropertyList(["SnapshotState": state], to: "Status.plist", in: backup)
     var information: [String: Any] = [
       "Device Name": "Synthetic Phone",
       "Last Backup Date": Date(timeIntervalSince1970: day * 86_400),
     ]
     information["Installed Applications"] = apps
+    try writePropertyList(information, to: "Info.plist", in: backup)
+    return backup
+  }
+
+  private func writePropertyList(_ value: [String: Any], to name: String, in backup: URL) throws {
     let payload = try PropertyListSerialization.data(
-      fromPropertyList: information,
+      fromPropertyList: value,
       format: .xml,
       options: 0
     )
-    try payload.write(to: backup.appendingPathComponent("Info.plist"))
-    return backup
+    try payload.write(to: backup.appendingPathComponent(name))
   }
 }
