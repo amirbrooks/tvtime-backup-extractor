@@ -53,7 +53,10 @@ official-export recovery remain experimental.
 - Gave each cause of the "TV Time data is not supported" failure its own reference code on Mac and
   Windows. The codes contain nothing from the recovered data.
 - Fixed recovery stopping when the backup also held a page from another TV Time account, such as a
-  friend's profile. Those personal pages are now left out, and the report says so.
+  friend's profile.
+- Fixed a friend's saved page being used as your own history when it was the only one in the backup.
+  Personal pages are now used only when they match the main database. Otherwise they are left out, or,
+  when nothing else holds a history, the report asks you to check that it is yours.
 - Added a hosted Windows check that recovers invented sources, including a truly encrypted iPhone
   backup, through the app's own code.
 - Made the hosted Windows check wait for a real, responsive app window.

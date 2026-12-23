@@ -407,6 +407,10 @@ public struct AnalysisSummary: Codable, Equatable, Sendable {
   public let episodeCacheUnique: Int
   public let parserStatus: String
 
+  static let knownParserStatuses: Set<String> = [
+    "recognized", "empty", "account_pages_skipped", "account_pages_unconfirmed",
+  ]
+
   enum CodingKeys: String, CodingKey {
     case seriesLibrary = "series_library"
     case watchedMovies = "watched_movies"
@@ -448,7 +452,7 @@ public struct AnalysisSummary: Codable, Equatable, Sendable {
       && watchEvents >= 0
       && watchEventsWithTitles >= 0
       && watchEventsWithTitles <= watchEvents
-      && ["recognized", "empty", "account_pages_skipped"].contains(parserStatus)
+      && Self.knownParserStatuses.contains(parserStatus)
   }
 
   var visualReportRecordCount: Int {

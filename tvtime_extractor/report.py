@@ -17,7 +17,6 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from .analyze import (
-    ACCOUNT_PAGES_SKIPPED,
     MAXIMUM_ANALYSIS_CSV_BYTES,
     MAXIMUM_ANALYSIS_CSV_CELL_BYTES,
     MAXIMUM_ANALYSIS_CSV_ROW_BYTES,
@@ -2061,7 +2060,7 @@ def _build_report(
         media_url_counts=media_counts,
         image_category_counts=image_category_counts,
         size_discrepancies=size_discrepancies,
-        account_pages_skipped=analysis_summary["parser_status"] == ACCOUNT_PAGES_SKIPPED,
+        parser_status=str(analysis_summary["parser_status"]),
     )
     staged_report_path = analysis / "TVTime-Recovered-Data.md"
     markdown_report = render_markdown_report(

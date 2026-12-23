@@ -10,6 +10,10 @@ from urllib.parse import urlsplit
 
 from .errors import ErrorCode, UnsupportedSchemaError
 
+ACCOUNT_PAGES_SKIPPED = "account_pages_skipped"
+ACCOUNT_PAGES_UNCONFIRMED = "account_pages_unconfirmed"
+TRACKING_PATHS = ("/tracking/cgw/follows/user/", "/tracking/watches/user/")
+
 
 @dataclass(frozen=True)
 class LegacyCacheArchive:
@@ -107,8 +111,7 @@ def _account_user_ids(archives: Sequence[LegacyCacheArchive]) -> set[str]:
             marker in path
             for marker in (
                 "/allfollowing",
-                "/tracking/cgw/follows/user/",
-                "/tracking/watches/user/",
+                *TRACKING_PATHS,
                 "/lists/cgw/user/",
                 "/v2/user/",
             )
@@ -120,27 +123,76 @@ def _account_user_ids(archives: Sequence[LegacyCacheArchive]) -> set[str]:
     return candidates
 
 
-def account_pages_skipped(
+def _holds_personal_history(payload: object) -> bool:
+    data = _payload_data(payload)
+    if isinstance(data, dict):
+        return data.get("type") in {"watch", "list"} and bool(
+            isinstance(data.get("objects"), list) and data["objects"]
+        )
+    return isinstance(data, list) and any(
+        isinstance(item, dict)
+        and (item.get("seen") or item.get("seen_date") or item.get("is_watched"))
+        for item in data
+    )
+
+
+def _personal_times(payload: object) -> set[tuple[str, str]]:
+    """Return each tracked title with the exact time that one person watched or followed it."""
+
+    data = _payload_data(payload)
+    objects = data.get("objects") if isinstance(data, dict) else None
+    records: set[tuple[str, str]] = set()
+    for item in objects if isinstance(objects, list) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("uuid"), str):
+            continue
+        times = [item.get("watched_at")]
+        sorting = item.get("sorting")
+        times.extend(
+            entry.get("value")
+            for entry in (sorting if isinstance(sorting, list) else [])
+            if isinstance(entry, dict) and entry.get("id") in {"follow_date", "watch_date"}
+        )
+        # Midnight marks a date without a time, which two people could easily share.
+        records.update(
+            (item["uuid"], value)
+            for value in times
+            if isinstance(value, str) and re.search(r"T(?!00:00:00)\d\d:\d\d:\d\d", value)
+        )
+    return records
+
+
+def resolve_account(
     archives: Sequence[LegacyCacheArchive],
     database_payloads: Sequence[object],
-) -> bool:
-    """Return whether personal URL-cache pages are left out because their owner is unclear.
+) -> tuple[str | None, str | None]:
+    """Return the account whose personal pages can be used, and what the report must say.
 
-    A page saved from another profile looks like the owner's own page, so none can be used once two
-    accounts appear. Recovery continues only if the main database has a library of its own.
+    A page saved from another profile looks like the owner's own page. Only a tracking page that
+    shares an exact personal time with the main database proves an account. Other pages are not
+    proof, because a friend's profile can carry the viewer's own watch state.
     """
 
-    if len(_account_user_ids(archives)) < 2:
-        return False
-    for payload in database_payloads:
-        data = _payload_data(payload)
+    accounts = _account_user_ids(archives)
+    if not accounts:
+        return None, None
+    own_times = {record for payload in database_payloads for record in _personal_times(payload)}
+    proven: set[str] = set()
+    for archive in archives:
+        path = urlsplit(archive.url).path
+        account = _user_id_from_path(path)
         if (
-            isinstance(data, dict)
-            and data.get("type") in {"watch", "list"}
-            and isinstance(data.get("objects"), list)
-            and data["objects"]
+            account is not None
+            and any(marker in path for marker in TRACKING_PATHS)
+            and not own_times.isdisjoint(_personal_times(archive.payload))
         ):
-            return True
+            proven.add(account)
+    if len(proven) == 1:
+        return next(iter(proven)), None
+    if any(_holds_personal_history(payload) for payload in database_payloads):
+        return None, ACCOUNT_PAGES_SKIPPED
+    if len(accounts) == 1:
+        # Nothing else holds a history, so these pages are the only chance of recovering one.
+        return next(iter(accounts)), ACCOUNT_PAGES_UNCONFIRMED
     raise UnsupportedSchemaError(
         "Legacy URL-cache records referenced multiple accounts and were not combined.",
         code=ErrorCode.UNSUPPORTED_SCHEMA_ACCOUNTS,
@@ -255,12 +307,14 @@ def _series_object(show: dict[str, Any]) -> dict[str, Any]:
 
 def normalize_legacy_archives(
     archives: Sequence[LegacyCacheArchive],
+    owner_id: str | None,
 ) -> list[tuple[str, object]]:
-    """Convert supported legacy endpoint shapes to the analyzer's in-memory shapes."""
+    """Convert supported legacy endpoint shapes to the analyzer's in-memory shapes.
+
+    Personal pages are used only for ``owner_id``, which comes from ``resolve_account``.
+    """
 
     ordered = sorted(archives, key=lambda item: (item.observed_mtime_ns, item.source_id))
-    account_ids = _account_user_ids(ordered)
-    owner_id = next(iter(account_ids)) if len(account_ids) == 1 else None
     normalized: list[tuple[str, object]] = []
     show_candidates: dict[int, list[tuple[str, dict[str, Any]]]] = {}
     episodes: list[tuple[str, dict[str, Any]]] = []
@@ -272,13 +326,7 @@ def normalize_legacy_archives(
         if (
             owner_id is not None
             and path_user_id == owner_id
-            and any(
-                marker in path
-                for marker in (
-                    "/tracking/cgw/follows/user/",
-                    "/tracking/watches/user/",
-                )
-            )
+            and any(marker in path for marker in TRACKING_PATHS)
             and isinstance(data, dict)
             and isinstance(data.get("objects"), list)
         ):

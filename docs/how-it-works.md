@@ -76,7 +76,10 @@ path preserved. File counts, sizes, and hashes are recorded privately before ana
 
 The primary parser reads the copied `Documents/DioCache.db` and also recognizes supported legacy
 extensionless URL-cache archives in that same directory. Those old `NSKeyedArchiver` responses are
-decoded entirely offline; the extractor never replays their private request URLs. An available
+decoded entirely offline; the extractor never replays their private request URLs. Personal pages are
+used only when an exact watch or follow time also appears in the main database, because TV Time also
+saves profiles you visit. When that database holds no history and the pages name one account, they
+are used and the report asks you to check that the history is yours. An available
 image-cache database is catalogued as a bonus. Local caches can be incomplete, events can survive
 without names, and TV Time can change its schema. Missing data is stated rather than guessed. Retain
 the original encrypted backup until titles, favorites, episodes, watch events, and completion

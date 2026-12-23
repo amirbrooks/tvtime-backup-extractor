@@ -26,10 +26,12 @@ from .errors import (
 from .extract import PRIMARY_DOMAIN
 from .integrity import reconcile_raw_tree, source_snapshot_from_mapping
 from .legacy_cache import (
+    ACCOUNT_PAGES_SKIPPED,
+    ACCOUNT_PAGES_UNCONFIRMED,
     LegacyCacheNodeLimitError,
-    account_pages_skipped,
     decode_legacy_cache_archive,
     normalize_legacy_archives,
+    resolve_account,
 )
 from .safety import (
     MAXIMUM_COMPLETION_MARKER_BYTES,
@@ -55,8 +57,9 @@ from .safety import (
 )
 from .spreadsheet import spreadsheet_safe_cell
 
-ACCOUNT_PAGES_SKIPPED = "account_pages_skipped"
-PARSER_STATUSES = frozenset({"recognized", "empty", ACCOUNT_PAGES_SKIPPED})
+PARSER_STATUSES = frozenset(
+    {"recognized", "empty", ACCOUNT_PAGES_SKIPPED, ACCOUNT_PAGES_UNCONFIRMED}
+)
 
 # Production cache-analysis safety envelope. These limits are deliberately far
 # above ordinary TV Time recovery volumes while still bounding every allocation
@@ -1182,10 +1185,10 @@ def _analyze_extraction(
         )
         legacy_archives.append(archive)
 
-    skipped_account_pages = account_pages_skipped(
+    owner_id, account_status = resolve_account(
         legacy_archives, [payload for _source_id, payload in payload_records]
     )
-    payload_records.extend(normalize_legacy_archives(legacy_archives))
+    payload_records.extend(normalize_legacy_archives(legacy_archives, owner_id))
     recognized_payloads = sum(_is_supported_payload(payload) for _, payload in payload_records)
     if cache_index and not recognized_payloads:
         raise UnsupportedSchemaError(
@@ -1193,10 +1196,7 @@ def _analyze_extraction(
             "Keep the extraction and check for an app-schema update.",
             code=_unrecognized_cache_code(cache_index, has_url_cache=bool(legacy_archives)),
         )
-    if skipped_account_pages:
-        parser_status = ACCOUNT_PAGES_SKIPPED
-    else:
-        parser_status = "empty" if not cache_index else "recognized"
+    parser_status = account_status or ("recognized" if cache_index else "empty")
     _preflight_derived_rows(
         payload_records,
         cancellation_check=cancellation_check,

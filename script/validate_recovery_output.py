@@ -26,7 +26,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from tvtime_extractor.analyze import (  # noqa: E402
-    ACCOUNT_PAGES_SKIPPED,
     MAXIMUM_ANALYSIS_CSV_BYTES,
     MAXIMUM_ANALYSIS_CSV_CELL_BYTES,
     MAXIMUM_ANALYSIS_CSV_ROW_BYTES,
@@ -78,9 +77,9 @@ from tvtime_extractor.integrity import (  # noqa: E402
 )
 from tvtime_extractor.legacy_cache import (  # noqa: E402
     LegacyCacheNodeLimitError,
-    account_pages_skipped,
     decode_legacy_cache_archive,
     normalize_legacy_archives,
+    resolve_account,
 )
 from tvtime_extractor.report import (  # noqa: E402
     _BOUND_ARTIFACTS,
@@ -1337,7 +1336,7 @@ def _sqlite_snapshot(state: _State, source: Path) -> Iterator[sqlite3.Connection
 
 def _raw_cache_index(
     state: _State,
-) -> tuple[list[dict[str, str]], list[tuple[str, object]], bool]:
+) -> tuple[list[dict[str, str]], list[tuple[str, object]], str | None]:
     database = state.raw / PRIMARY_DOMAIN / "Documents" / "DioCache.db"
     documents = database.parent
     rows: list[dict[str, str]] = []
@@ -1502,13 +1501,13 @@ def _raw_cache_index(
         )
         legacy_archives.append(archive)
     try:
-        skipped_account_pages = account_pages_skipped(
+        owner_id, account_status = resolve_account(
             legacy_archives, [payload for _source_id, payload in payload_records]
         )
     except UnsupportedSchemaError:
         _fail()
-    payload_records.extend(normalize_legacy_archives(legacy_archives))
-    return rows, payload_records, skipped_account_pages
+    payload_records.extend(normalize_legacy_archives(legacy_archives, owner_id))
+    return rows, payload_records, account_status
 
 
 def _spreadsheet_value(value: object) -> str:
@@ -1828,7 +1827,7 @@ def _data_parity(state: _State) -> None:
     except UnsupportedSchemaError:
         _fail()
 
-    raw_cache_index, payload_records, skipped_account_pages = _raw_cache_index(state)
+    raw_cache_index, payload_records, account_status = _raw_cache_index(state)
     if state.tables["cache_index.csv"] != raw_cache_index:
         _fail()
     expected_core_tables = _expected_core_tables(payload_records)
@@ -1847,10 +1846,7 @@ def _data_parity(state: _State) -> None:
     if cache_rows and recognized_payloads == 0:
         _fail()
     unique_cache_payloads = len({row["sha256"] for row in cache_rows})
-    if skipped_account_pages:
-        parser_status = ACCOUNT_PAGES_SKIPPED
-    else:
-        parser_status = "empty" if not cache_rows else "recognized"
+    parser_status = account_status or ("recognized" if cache_rows else "empty")
     if (
         state.analysis_summary["recognized_payloads"] != recognized_payloads
         or state.analysis_summary["profile_payloads_detected_not_exported"] != profile_payloads
@@ -1975,7 +1971,7 @@ def _data_parity(state: _State) -> None:
         media_url_counts=media_counts,
         image_category_counts=image_counts,
         size_discrepancies=state.size_discrepancies,
-        account_pages_skipped=skipped_account_pages,
+        parser_status=parser_status,
     )
     state.counts = {
         "extracted_files": len(state.inventory),

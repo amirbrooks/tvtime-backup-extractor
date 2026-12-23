@@ -141,7 +141,8 @@ internal static partial class RecoveryOutputValidator
         var parserStatus = aggregate.GetProperty("parser_status").GetString();
         if (counts.Sum() > MaximumCombinedVisualRows ||
             watchEventsWithTitles > counts[5] ||
-            parserStatus is not ("recognized" or "empty" or "account_pages_skipped"))
+            parserStatus is not ("recognized" or "empty" or "account_pages_skipped" or
+                "account_pages_unconfirmed"))
             throw InvalidOutput();
         return new RecoverySummary(
             Shows: counts[0],

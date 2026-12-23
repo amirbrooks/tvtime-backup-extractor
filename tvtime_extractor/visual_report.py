@@ -40,6 +40,7 @@ from reportlab.platypus.doctemplate import LayoutError
 
 from .display_text import has_display_text, normalize_display_text
 from .errors import OutputExistsError, TVTimeError
+from .legacy_cache import ACCOUNT_PAGES_SKIPPED, ACCOUNT_PAGES_UNCONFIRMED
 from .safety import secure_file, write_bytes_private, write_text_private
 
 REPORTLAB_VERSION = "5.0.0"
@@ -86,12 +87,20 @@ class AggregateStatistic:
     value: str
 
 
-ACCOUNT_PAGES_NOTICE = AggregateStatistic(
-    "Some saved pages were left out",
-    "The backup held personal pages from more than one TV Time account, such as a profile you "
-    "visited. The app could not tell which were yours, so it used none of them. Some of your own "
-    "history may be missing.",
-)
+ACCOUNT_NOTICES = {
+    ACCOUNT_PAGES_SKIPPED: AggregateStatistic(
+        "Some saved pages were left out",
+        "The backup held personal pages that the app could not match to your account. They may be "
+        "from a profile you visited, so it used none of them. Some of your own history may be "
+        "missing.",
+    ),
+    ACCOUNT_PAGES_UNCONFIRMED: AggregateStatistic(
+        "Check that this history is yours",
+        "TV Time's main database held no history, so this comes from saved pages for one account. "
+        "The app could not confirm that the account is yours. If you don't recognize these shows, "
+        "they may be from a profile you visited.",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -280,7 +289,7 @@ def build_visual_report_model(
     media_url_counts: Mapping[str, int],
     image_category_counts: Mapping[str, int],
     size_discrepancies: Sequence[Mapping[str, object]] = (),
-    account_pages_skipped: bool = False,
+    parser_status: str = "recognized",
     synthetic_fixture: bool = False,
 ) -> VisualReportModel:
     """Normalize every human-readable report row into one immutable data source."""
@@ -463,8 +472,8 @@ def build_visual_report_model(
             ),
         ),
     )
-    if account_pages_skipped:
-        summary_statistics = (ACCOUNT_PAGES_NOTICE, *summary_statistics)
+    if notice := ACCOUNT_NOTICES.get(parser_status):
+        summary_statistics = (notice, *summary_statistics)
     media_url_total = sum(int(value) for value in media_url_counts.values())
     image_total = sum(int(value) for value in image_category_counts.values())
     media_statistics: list[AggregateStatistic] = [
