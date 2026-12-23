@@ -60,13 +60,13 @@ internal static class DriveProtection
     {
         DriveProtectionState.On => null,
         DriveProtectionState.Off =>
-            "This PC's drive isn't encrypted, so someone with access to the drive could read your report. Turn on device encryption or BitLocker in Windows Settings, or tick the box before you start to continue without it.",
+            "This PC's drive isn't encrypted, so someone with access to the drive could read your report. Turn on device encryption or BitLocker in Windows Settings, or choose to continue without it when you start.",
         DriveProtectionState.Encrypting =>
-            "Windows is still encrypting this PC's drive, so someone with access to the drive could read your report. Let it finish, or tick the box before you start to continue now.",
+            "Windows is still encrypting this PC's drive, so someone with access to the drive could read your report. Let it finish, or choose to continue now when you start.",
         DriveProtectionState.Suspended =>
-            "Drive encryption is paused on this PC, so someone with access to the drive could read your report. Resume BitLocker protection, or tick the box before you start to continue without it.",
+            "Drive encryption is paused on this PC, so someone with access to the drive could read your report. Resume BitLocker protection, or choose to continue without it when you start.",
         _ =>
-            "Windows couldn't confirm that this PC's drive is encrypted. If it isn't, someone with access to the drive could read your report. Check device encryption or BitLocker in Windows Settings, or tick the box before you start to continue.",
+            "Windows couldn't confirm that this PC's drive is encrypted. If it isn't, someone with access to the drive could read your report. Check device encryption or BitLocker in Windows Settings, or choose to continue when you start.",
     };
 
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
