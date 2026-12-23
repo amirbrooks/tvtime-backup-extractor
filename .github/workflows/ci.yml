@@ -87,6 +87,7 @@ jobs:
           tests.test_windows_native
           tests.test_windows_named_lookup
           tests.test_encrypted_backup_e2e
+          tests.test_unsupported_data_codes
           tests.test_cli.CliTests.test_debug_help_warns_that_tracebacks_can_expose_secrets_and_must_not_be_shared
       - name: Check installed review commands and documented refusal commands
         run: |

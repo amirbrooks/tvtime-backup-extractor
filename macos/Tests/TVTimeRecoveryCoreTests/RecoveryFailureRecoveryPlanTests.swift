@@ -164,6 +164,39 @@ struct RecoveryFailureRecoveryPlanTests {
   }
 
   @Test
+  func testEveryUnsupportedDataCauseKeepsItsOwnReferenceCode() {
+    let general = RecoveryFailure(
+      code: "unsupported_schema",
+      message: "Safe helper message",
+      retryable: false
+    )
+    for code in [
+      "unsupported_schema_table",
+      "unsupported_schema_columns",
+      "unsupported_schema_values",
+      "unsupported_schema_text",
+      "unsupported_schema_size",
+      "unsupported_schema_complexity",
+      "unsupported_schema_output_size",
+      "unsupported_schema_accounts",
+      "unsupported_schema_unreadable",
+      "unsupported_schema_error_replies",
+      "unsupported_schema_unknown_data",
+      "unsupported_schema_unknown_url_cache",
+      "unsupported_schema_report",
+    ] {
+      let failure = RecoveryFailure(
+        code: code,
+        message: "Safe helper message",
+        retryable: false
+      )
+      expectEqual(failure.recoveryPlan, general.recoveryPlan, code)
+      expectEqual(failure.userVisibleMessage, "Safe helper message", code)
+      expectEqual(failure.userVisibleReferenceCode, code, code)
+    }
+  }
+
+  @Test
   func testUnknownFailureOffersOnlyStartOverEvenWhenMarkedRetryable() {
     let failure = RecoveryFailure(
       code: "unknown_future_failure",

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
-from .errors import UnsupportedSchemaError
+from .errors import ErrorCode, UnsupportedSchemaError
 
 
 @dataclass(frozen=True)
@@ -119,7 +119,8 @@ def _owner_user_id(archives: Sequence[LegacyCacheArchive]) -> str | None:
             candidates.add(candidate)
     if len(candidates) > 1:
         raise UnsupportedSchemaError(
-            "Legacy URL-cache records referenced multiple accounts and were not combined."
+            "Legacy URL-cache records referenced multiple accounts and were not combined.",
+            code=ErrorCode.UNSUPPORTED_SCHEMA_ACCOUNTS,
         )
     return next(iter(candidates), None)
 

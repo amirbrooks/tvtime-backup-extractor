@@ -209,6 +209,19 @@ internal static class CompileCheckProgram
             "backup_unencrypted", "backup_unfinished", "app_data_missing", "source_changed",
             "unsupported_schema", "backup_password_rejected", "partial_extraction",
             "recovery_failed",
+            "unsupported_schema_table",
+            "unsupported_schema_columns",
+            "unsupported_schema_values",
+            "unsupported_schema_text",
+            "unsupported_schema_size",
+            "unsupported_schema_complexity",
+            "unsupported_schema_output_size",
+            "unsupported_schema_accounts",
+            "unsupported_schema_unreadable",
+            "unsupported_schema_error_replies",
+            "unsupported_schema_unknown_data",
+            "unsupported_schema_unknown_url_cache",
+            "unsupported_schema_report",
         })
         {
             var failure = RecoveryCoordinator.SafeFailure(code);

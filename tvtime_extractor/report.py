@@ -36,6 +36,7 @@ from .analyze import (
     readonly_sqlite,
 )
 from .errors import (
+    ErrorCode,
     OutputExistsError,
     RecoveryCancelled,
     TVTimeError,
@@ -933,7 +934,8 @@ def _report_limit_error(subject: str, limit: int) -> UnsupportedSchemaError:
     return UnsupportedSchemaError(
         f"The recovered data exceeded this release's safe {subject} limit ({limit:,}). "
         "The normalized recovery tables remain the authoritative result; preserve them and "
-        "retry report generation with an updated extractor."
+        "retry report generation with an updated extractor.",
+        code=ErrorCode.UNSUPPORTED_SCHEMA_REPORT,
     )
 
 
@@ -1544,13 +1546,15 @@ def _bounded_image_cache_text(value: object) -> str:
             text = bytes(value).decode("utf-8")
         except UnicodeDecodeError as exc:
             raise UnsupportedSchemaError(
-                "The optional image cache contained non-text metadata."
+                "The optional image cache contained non-text metadata.",
+                code=ErrorCode.UNSUPPORTED_SCHEMA_REPORT,
             ) from exc
     elif isinstance(value, (int, float)) and not isinstance(value, bool):
         text = str(value)
     else:
         raise UnsupportedSchemaError(
-            "The optional image cache contained an unsupported metadata value."
+            "The optional image cache contained an unsupported metadata value.",
+            code=ErrorCode.UNSUPPORTED_SCHEMA_REPORT,
         )
     if "\x00" in text or len(text.encode("utf-8")) > MAXIMUM_IMAGE_CACHE_CELL_BYTES:
         raise _report_limit_error(
@@ -1574,12 +1578,18 @@ def _validate_image_cache_table_limits(connection: sqlite3.Connection) -> int:
     )
     values = connection.execute(query).fetchone()
     if values is None or len(values) != len(_IMAGE_CACHE_COLUMNS) + 2:
-        raise UnsupportedSchemaError("The optional image cache could not be bounded safely.")
+        raise UnsupportedSchemaError(
+            "The optional image cache could not be bounded safely.",
+            code=ErrorCode.UNSUPPORTED_SCHEMA_REPORT,
+        )
     row_count = values[0]
     maximums = values[1:-1]
     total_bytes = values[-1]
     if not isinstance(row_count, int) or isinstance(row_count, bool) or row_count < 0:
-        raise UnsupportedSchemaError("The optional image cache row count was invalid.")
+        raise UnsupportedSchemaError(
+            "The optional image cache row count was invalid.",
+            code=ErrorCode.UNSUPPORTED_SCHEMA_REPORT,
+        )
     if row_count > MAXIMUM_IMAGE_CACHE_ROWS:
         raise _report_limit_error("image-cache reference row count", MAXIMUM_IMAGE_CACHE_ROWS)
     if any(
@@ -1632,6 +1642,7 @@ def _cache_payloads(
                         raise _cache_limit_error(
                             "combined JSON node count",
                             MAXIMUM_TOTAL_CACHE_JSON_NODES,
+                            code=ErrorCode.UNSUPPORTED_SCHEMA_COMPLEXITY,
                         )
                     if not json_valid:
                         continue

@@ -29,6 +29,19 @@ public enum RecoveryDiagnosticFailure: String, Equatable, Sendable {
   case appDataMissing = "app_data_missing"
   case sourceChanged = "source_changed"
   case unsupportedSchema = "unsupported_schema"
+  case unsupportedSchemaTable = "unsupported_schema_table"
+  case unsupportedSchemaColumns = "unsupported_schema_columns"
+  case unsupportedSchemaValues = "unsupported_schema_values"
+  case unsupportedSchemaText = "unsupported_schema_text"
+  case unsupportedSchemaSize = "unsupported_schema_size"
+  case unsupportedSchemaComplexity = "unsupported_schema_complexity"
+  case unsupportedSchemaOutputSize = "unsupported_schema_output_size"
+  case unsupportedSchemaAccounts = "unsupported_schema_accounts"
+  case unsupportedSchemaUnreadable = "unsupported_schema_unreadable"
+  case unsupportedSchemaErrorReplies = "unsupported_schema_error_replies"
+  case unsupportedSchemaUnknownData = "unsupported_schema_unknown_data"
+  case unsupportedSchemaUnknownUrlCache = "unsupported_schema_unknown_url_cache"
+  case unsupportedSchemaReport = "unsupported_schema_report"
   case insufficientSpace = "insufficient_space"
   case outputExists = "output_exists"
   case unsafePath = "unsafe_path"
@@ -78,6 +91,32 @@ public enum RecoveryDiagnosticFailure: String, Equatable, Sendable {
       self = .sourceChanged
     case "unsupported_schema":
       self = .unsupportedSchema
+    case "unsupported_schema_table":
+      self = .unsupportedSchemaTable
+    case "unsupported_schema_columns":
+      self = .unsupportedSchemaColumns
+    case "unsupported_schema_values":
+      self = .unsupportedSchemaValues
+    case "unsupported_schema_text":
+      self = .unsupportedSchemaText
+    case "unsupported_schema_size":
+      self = .unsupportedSchemaSize
+    case "unsupported_schema_complexity":
+      self = .unsupportedSchemaComplexity
+    case "unsupported_schema_output_size":
+      self = .unsupportedSchemaOutputSize
+    case "unsupported_schema_accounts":
+      self = .unsupportedSchemaAccounts
+    case "unsupported_schema_unreadable":
+      self = .unsupportedSchemaUnreadable
+    case "unsupported_schema_error_replies":
+      self = .unsupportedSchemaErrorReplies
+    case "unsupported_schema_unknown_data":
+      self = .unsupportedSchemaUnknownData
+    case "unsupported_schema_unknown_url_cache":
+      self = .unsupportedSchemaUnknownUrlCache
+    case "unsupported_schema_report":
+      self = .unsupportedSchemaReport
     case "insufficient_space":
       self = .insufficientSpace
     case "output_exists":

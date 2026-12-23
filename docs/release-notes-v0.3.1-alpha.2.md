@@ -13,6 +13,8 @@ could not run a recovery. It remains experimental. v0.2.0 is still the stable re
 - The Windows app checks drive encryption without administrator rights, and tells you as it opens if
   encryption is off. You can turn it on, or confirm that you accept the risk and continue.
 - Each Windows failure now has a plain message and a reference code you can quote.
+- The "TV Time data is not supported" failure now names its cause with a specific reference code, on
+  Mac and Windows. The troubleshooting guide explains each one.
 - Mac and Python builds carry the new version number, with no new recovery features.
 
 If you installed v0.3.1-alpha.1 on Windows, copy any reports you want to keep and run
@@ -20,7 +22,7 @@ If you installed v0.3.1-alpha.1 on Windows, copy any reports you want to keep an
 alpha.
 
 A report that TV Time 10.10.0 backups stop during recovery is still open in issue 8. This release
-does not claim to fix it.
+does not claim to fix it, but its new reference codes should show the cause.
 
 ## Downloads
 

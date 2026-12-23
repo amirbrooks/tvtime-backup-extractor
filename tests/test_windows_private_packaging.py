@@ -450,7 +450,7 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
                 self.assertIn('type == "cancelled"', coordinator)
                 continue
             with self.subTest(code=code.value):
-                self.assertIn(f'"{code.value}" =>', messages)
+                self.assertRegex(messages, rf'"{code.value}"\s*(?:=>|or )')
                 self.assertIn(f'"{code.value}"', harness)
 
     def test_ci_recovers_through_the_windows_app_code(self) -> None:

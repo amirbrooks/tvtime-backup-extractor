@@ -15,9 +15,28 @@ class ErrorCode(str, Enum):
     APP_DATA_MISSING = "app_data_missing"
     SOURCE_CHANGED = "source_changed"
     UNSUPPORTED_SCHEMA = "unsupported_schema"
+    UNSUPPORTED_SCHEMA_TABLE = "unsupported_schema_table"
+    UNSUPPORTED_SCHEMA_COLUMNS = "unsupported_schema_columns"
+    UNSUPPORTED_SCHEMA_VALUES = "unsupported_schema_values"
+    UNSUPPORTED_SCHEMA_TEXT = "unsupported_schema_text"
+    UNSUPPORTED_SCHEMA_SIZE = "unsupported_schema_size"
+    UNSUPPORTED_SCHEMA_COMPLEXITY = "unsupported_schema_complexity"
+    UNSUPPORTED_SCHEMA_OUTPUT_SIZE = "unsupported_schema_output_size"
+    UNSUPPORTED_SCHEMA_ACCOUNTS = "unsupported_schema_accounts"
+    UNSUPPORTED_SCHEMA_UNREADABLE = "unsupported_schema_unreadable"
+    UNSUPPORTED_SCHEMA_ERROR_REPLIES = "unsupported_schema_error_replies"
+    UNSUPPORTED_SCHEMA_UNKNOWN_DATA = "unsupported_schema_unknown_data"
+    UNSUPPORTED_SCHEMA_UNKNOWN_URL_CACHE = "unsupported_schema_unknown_url_cache"
+    UNSUPPORTED_SCHEMA_REPORT = "unsupported_schema_report"
     BACKUP_PASSWORD_REJECTED = "backup_password_rejected"
     PARTIAL_EXTRACTION = "partial_extraction"
     CANCELLED = "cancelled"
+
+
+# Each cause has its own code so a report can name what failed without sharing any private data.
+UNSUPPORTED_SCHEMA_CODES = tuple(
+    code for code in ErrorCode if code.value.startswith(ErrorCode.UNSUPPORTED_SCHEMA.value)
+)
 
 
 class TVTimeError(Exception):
@@ -80,6 +99,10 @@ class UnsupportedSchemaError(TVTimeError):
     """Recovered TV Time data used a schema this release cannot interpret safely."""
 
     error_code = ErrorCode.UNSUPPORTED_SCHEMA
+
+    def __init__(self, message: str, *, code: ErrorCode = ErrorCode.UNSUPPORTED_SCHEMA) -> None:
+        super().__init__(message)
+        self.error_code = code
 
 
 class PartialExtractionError(TVTimeError):

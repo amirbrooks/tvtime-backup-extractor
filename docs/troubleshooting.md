@@ -73,6 +73,30 @@ system logs can contain private data. Share only the copied Safe Diagnostics, th
 reference code, and a manually paraphrased stage unless a maintainer provides a synthetic
 reproduction procedure.
 
+## The TV Time data is not supported
+
+The files were copied, but the app would not guess at what they mean. The reference code names the
+cause and contains nothing from your data, so it is safe to share.
+
+| Reference code | What it means |
+| --- | --- |
+| `unsupported_schema` | An Android backup or official export has a format this version can't read, or a rare internal check failed. |
+| `unsupported_schema_table` | The saved-data database no longer has the table this version reads. |
+| `unsupported_schema_columns` | That table is there, but a column this version needs is missing. |
+| `unsupported_schema_values` | The table holds a kind of value this version doesn't expect. |
+| `unsupported_schema_text` | Some saved text isn't valid Unicode. |
+| `unsupported_schema_size` | The saved data is larger than a safety limit. |
+| `unsupported_schema_complexity` | One or more saved replies are more complex than a safety limit. |
+| `unsupported_schema_output_size` | The recovered tables would be larger than a safety limit. |
+| `unsupported_schema_accounts` | Saved pages belong to more than one TV Time account, so they were not combined. |
+| `unsupported_schema_unreadable` | None of the saved replies could be read as JSON. |
+| `unsupported_schema_error_replies` | Every saved reply is an error from the TV Time service. Try an older backup. |
+| `unsupported_schema_unknown_data` | The saved replies are readable, but none has a known layout. |
+| `unsupported_schema_unknown_url_cache` | Older-style saved pages were found, but nothing had a known layout. |
+| `unsupported_schema_report` | Recovery worked, but the readable report hit a safety limit or an unknown image list. |
+
+Versions up to v0.3.1-alpha.1 show `unsupported_schema` for all of these.
+
 ## The backup is not marked finished
 
 Reconnect the device and select it in Finder or Apple Devices. A completed run has all of these

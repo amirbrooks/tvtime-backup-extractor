@@ -27,6 +27,8 @@ official-export recovery remain experimental.
   file and to repeat the same path walk several times. The same checks now look up one name and walk
   each path once.
 - Gave every recovery failure on Windows its own plain message and a fixed reference code.
+- Gave each cause of the "TV Time data is not supported" failure its own reference code on Mac and
+  Windows. The codes contain nothing from the recovered data.
 - Added a hosted Windows check that recovers invented sources, including a truly encrypted iPhone
   backup, through the app's own code.
 - Made the hosted Windows check wait for a real, responsive app window.

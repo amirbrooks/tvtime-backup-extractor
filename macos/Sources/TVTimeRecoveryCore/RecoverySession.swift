@@ -98,7 +98,12 @@ extension RecoveryFailure {
           "Make sure the backup is complete and no backup or sync is running, then choose it again.",
         isCancellation: false
       )
-    case "unsupported_schema":
+    case "unsupported_schema", "unsupported_schema_table", "unsupported_schema_columns",
+      "unsupported_schema_values", "unsupported_schema_text", "unsupported_schema_size",
+      "unsupported_schema_complexity", "unsupported_schema_output_size",
+      "unsupported_schema_accounts", "unsupported_schema_unreadable",
+      "unsupported_schema_error_replies", "unsupported_schema_unknown_data",
+      "unsupported_schema_unknown_url_cache", "unsupported_schema_report":
       RecoveryFailureRecoveryPlan(
         route: .chooseBackup,
         title: "This TV Time data is not supported",
@@ -201,7 +206,13 @@ extension RecoveryFailure {
   private var hasKnownRecoveryPresentation: Bool {
     switch code {
     case "invalid_input", "backup_unencrypted", "backup_unfinished", "app_data_missing",
-      "source_changed", "unsupported_schema", "insufficient_space", "output_exists",
+      "source_changed", "insufficient_space", "output_exists",
+      "unsupported_schema", "unsupported_schema_table", "unsupported_schema_columns",
+      "unsupported_schema_values", "unsupported_schema_text", "unsupported_schema_size",
+      "unsupported_schema_complexity", "unsupported_schema_output_size",
+      "unsupported_schema_accounts", "unsupported_schema_unreadable",
+      "unsupported_schema_error_replies", "unsupported_schema_unknown_data",
+      "unsupported_schema_unknown_url_cache", "unsupported_schema_report",
       "unsafe_path", "destination_unencrypted", "backup_password_rejected",
       "preflight_cancelled", "cancelled", "partial_extraction", "recovery_failed",
       "local_helper_error", "output_validation_failed":

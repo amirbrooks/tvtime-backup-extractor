@@ -11,7 +11,12 @@ from typing import Any
 
 from . import __version__, windows_native
 from .acquisition import AcquiredRecoveryResult, RecoverySourceKind, recover_acquired_source
-from .errors import ErrorCode, TVTimeError, is_insufficient_space_error
+from .errors import (
+    UNSUPPORTED_SCHEMA_CODES,
+    ErrorCode,
+    TVTimeError,
+    is_insufficient_space_error,
+)
 from .models import (
     CancellationToken,
     DestinationDirectoryIdentity,
@@ -76,6 +81,10 @@ SAFE_ERROR_MESSAGES = {
         "The recovered TV Time cache uses a schema this release cannot interpret safely. Preserve "
         "the private extraction and check for a newer release."
     ),
+    ErrorCode.UNSUPPORTED_SCHEMA_ERROR_REPLIES: (
+        "The TV Time data in this source holds only error replies from the TV Time service, not a "
+        "watch history. Try an older completed backup made before the service closed."
+    ),
     ErrorCode.BACKUP_PASSWORD_REJECTED: (
         "The encrypted backup could not be unlocked. Check the local-backup password and try again "
         "with a new destination."
@@ -93,6 +102,9 @@ SAFE_ERROR_MESSAGES = {
         "changed."
     ),
 }
+
+for _code in UNSUPPORTED_SCHEMA_CODES:
+    SAFE_ERROR_MESSAGES.setdefault(_code, SAFE_ERROR_MESSAGES[ErrorCode.UNSUPPORTED_SCHEMA])
 
 _WINDOWS_SECRET_HANDLE_ENVIRONMENT = "TVTIME_SECRET_HANDLE"
 _WINDOWS_DESTINATION_HANDLE_ENVIRONMENT = "TVTIME_DESTINATION_HANDLE"

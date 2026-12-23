@@ -414,7 +414,21 @@ internal sealed class RecoveryCoordinator
                 "This backup doesn't contain TV Time data. Choose one made while TV Time was still on the phone.", code),
             "source_changed" => Rejected(
                 "The source changed while it was being read. Wait for any backup or sync to finish, then try again.", code),
-            "unsupported_schema" => Rejected(
+            "unsupported_schema_error_replies" => Rejected(
+                "This source only holds error messages from TV Time, not your watch history. Try an older backup made before TV Time closed.", code),
+            "unsupported_schema"
+                or "unsupported_schema_table"
+                or "unsupported_schema_columns"
+                or "unsupported_schema_values"
+                or "unsupported_schema_text"
+                or "unsupported_schema_size"
+                or "unsupported_schema_complexity"
+                or "unsupported_schema_output_size"
+                or "unsupported_schema_accounts"
+                or "unsupported_schema_unreadable"
+                or "unsupported_schema_unknown_data"
+                or "unsupported_schema_unknown_url_cache"
+                or "unsupported_schema_report" => Rejected(
                 "This version can't read this TV Time data yet. Keep your backup and check for a newer version.", code),
             "backup_password_rejected" => Rejected(
                 "That password didn't unlock the source. For an iPhone or iPad backup, use the password set for local backups, not your Apple Account password or phone passcode.", code),
