@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import ctypes
 import errno
+import functools
 import hashlib
 import io
 import json
@@ -380,15 +381,20 @@ def _normalize_trusted_darwin_root_alias(path: Path) -> Path:
     return path
 
 
+def _lexical_absolute_path(path: Path) -> Path:
+    """Return an absolute path without inspecting its components on disk."""
+
+    absolute = Path(os.path.abspath(os.fspath(path.expanduser())))
+    return _normalize_trusted_darwin_root_alias(absolute)
+
+
 def no_link_absolute_path(path: Path) -> Path:
     """Return a lexical absolute path after rejecting every unsafe existing ancestor."""
 
     anchored = _anchored_relative_path(path)
     if anchored is not None:
         return anchored
-    expanded = path.expanduser()
-    absolute = Path(os.path.abspath(os.fspath(expanded)))
-    absolute = _normalize_trusted_darwin_root_alias(absolute)
+    absolute = _lexical_absolute_path(path)
     if _running_on_windows():
         _windows_require_safe_existing_ancestors(absolute)
         return absolute
@@ -730,7 +736,7 @@ def _windows_enumerated_child(
     try:
         matches = tuple(
             entry
-            for entry in _windows_native.directory_entries(parent_handle)
+            for entry in _windows_native.directory_entries_named(parent_handle, component)
             if entry.name.casefold() == component.casefold()
             or (
                 entry.short_name is not None and entry.short_name.casefold() == component.casefold()
@@ -928,9 +934,11 @@ def _windows_enumerated_path_metadata(path: Path) -> _WindowsEnumeratedMetadata:
 def recovery_path_metadata(path: Path) -> os.stat_result | _WindowsEnumeratedMetadata:
     """Inspect one recovery path without following links or recalling Windows placeholders."""
 
-    candidate = no_link_absolute_path(path)
     if not _running_on_windows():
-        return candidate.lstat()
+        return no_link_absolute_path(path).lstat()
+    # Every branch below pins and validates each component of the path itself, so a separate
+    # ancestor walk first would only repeat the same checks.
+    candidate = _anchored_relative_path(path) or _lexical_absolute_path(path)
     if len(candidate.parts) == 1:
         with _windows_pinned_absolute_directory_handle(candidate) as handle:
             information = _windows_native.handle_information(handle)
@@ -1123,6 +1131,13 @@ def require_encrypted_ios_source_platform_support() -> None:
             ) from exc
 
 
+@functools.cache
+def _loaded_windows_library(loader: Callable[..., Any], name: str) -> Any:
+    """Load each system library once; every caller declares the same signature per function."""
+
+    return loader(name, use_last_error=True)
+
+
 def _windows_kernel32() -> Any:
     if not _running_on_windows():
         raise UnsafePathError("Windows directory-handle binding is unavailable on this platform.")
@@ -1130,7 +1145,7 @@ def _windows_kernel32() -> Any:
     if loader is None:
         raise UnsafePathError("Windows directory-handle binding was unavailable.")
     try:
-        return loader("kernel32", use_last_error=True)
+        return _loaded_windows_library(loader, "kernel32")
     except (OSError, TypeError) as exc:
         raise UnsafePathError("Windows directory-handle binding was unavailable.") from exc
 
@@ -1142,7 +1157,7 @@ def _windows_ntdll() -> Any:
     if loader is None:
         raise UnsafePathError("Windows atomic directory creation was unavailable.")
     try:
-        return loader("ntdll", use_last_error=True)
+        return _loaded_windows_library(loader, "ntdll")
     except (OSError, TypeError) as exc:
         raise UnsafePathError("Windows atomic directory creation was unavailable.") from exc
 
@@ -3242,7 +3257,11 @@ def require_private_path(
 ) -> os.stat_result:
     """Open a path without following links and validate its descriptor-bound privacy state."""
 
-    path = no_link_absolute_path(path)
+    if _running_on_windows() and expected_type == stat.S_IFREG:
+        # The locked open below pins and validates every ancestor itself.
+        path = _anchored_relative_path(path) or _lexical_absolute_path(path)
+    else:
+        path = no_link_absolute_path(path)
     if _running_on_windows():
         if expected_type == stat.S_IFDIR:
             with _windows_borrow_or_pin_directory_handle(path) as handle:
@@ -3528,6 +3547,12 @@ def _reject_linked_components(root: Path, target: Path) -> None:
         relative = target.relative_to(root)
     except ValueError as exc:
         raise ValueError(f"Output path escaped its root: {target}") from exc
+    if _running_on_windows():
+        # The Windows check pins and validates every component down to the target, or down to the
+        # first missing one, so checking each prefix separately would only repeat it.
+        if relative.parts and _is_link_or_reparse_point(target):
+            raise ValueError(f"Refusing path through a symbolic link or reparse point: {target}")
+        return
     current = root
     for component in relative.parts:
         current /= component
@@ -3550,10 +3575,15 @@ def iter_regular_files(root: Path) -> Iterator[Path]:
         for entry in directories:
             require_private_path(entry.path, expected_type=stat.S_IFDIR)
         for entry in files:
-            try:
-                _reject_linked_components(trusted_root, entry.path)
-            except ValueError as exc:
-                raise UnsafePathError("The extracted file tree contained an unsafe path.") from exc
+            # On Windows the private-path check opens the file through its complete pinned
+            # ancestor chain, which already rejects a redirect at any level.
+            if not _running_on_windows():
+                try:
+                    _reject_linked_components(trusted_root, entry.path)
+                except ValueError as exc:
+                    raise UnsafePathError(
+                        "The extracted file tree contained an unsafe path."
+                    ) from exc
             require_private_path(entry.path, expected_type=stat.S_IFREG)
             yield entry.path
         pending.extend(entry.path for entry in reversed(directories))
@@ -3828,6 +3858,13 @@ def validate_file_id(value: str) -> str:
 
 
 def safe_join(root: Path, *parts: str | Path) -> Path:
+    if _running_on_windows() and (_ANCHORED_OUTPUT_STATE.get() is None or root.is_absolute()):
+        # One walk down to the target already validates the root and everything between them.
+        root = _lexical_absolute_path(root)
+        target = Path(os.path.abspath(os.fspath(root.joinpath(*parts))))
+        if not target.is_relative_to(root):
+            raise ValueError(f"Output path escaped its root: {target}")
+        return no_link_absolute_path(target)
     root = no_link_absolute_path(root)
     if _ANCHORED_OUTPUT_STATE.get() is not None and not root.is_absolute():
         if any(Path(part).is_absolute() or ".." in Path(part).parts for part in parts):

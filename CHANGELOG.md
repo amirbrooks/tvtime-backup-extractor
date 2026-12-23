@@ -21,6 +21,9 @@ official-export recovery remain experimental.
   running, or unknown. Recovery then needs a separate confirmation each time the app is opened.
 - Fixed recovery and the Windows result check failing when a recovered file's path passed 260
   characters, which is the default limit on most PCs.
+- Made recovery on Windows much faster. Each safety check used to list whole folders to find one
+  file and to repeat the same path walk several times. The same checks now look up one name and walk
+  each path once.
 - Gave every recovery failure on Windows its own plain message and a fixed reference code.
 - Added a hosted Windows check that recovers invented sources through the app's own code.
 - Made the hosted Windows check wait for a real, responsive app window.
