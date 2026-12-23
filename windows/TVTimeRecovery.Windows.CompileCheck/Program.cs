@@ -119,16 +119,19 @@ internal static class CompileCheckProgram
     private static async Task<int> RecoverFixturesAsync(string helper, string fixtures)
     {
         var recovery = new RecoveryCoordinator(helper);
-        foreach (var (kind, name) in new[]
+        // This password belongs to the invented backup in tests/cross_platform_fixtures.py.
+        const string backupPassword = "synthetic passphrase";
+        foreach (var (kind, name, password) in new[]
         {
-            ("tvtime_official_export", "export.zip"),
-            ("android_legacy_backup", "android.ab"),
-            ("android_preserved_snapshot", "snapshot"),
+            ("tvtime_official_export", "export.zip", string.Empty),
+            ("android_legacy_backup", "android.ab", string.Empty),
+            ("android_preserved_snapshot", "snapshot", string.Empty),
+            ("ios_encrypted_backup", "ios-backup", backupPassword),
         })
         {
             var output = PrivateRecoveryStore.FreshOutput(fixtures);
             using var accepted = await recovery.RecoverAsync(
-                kind, Path.Combine(fixtures, "sources", name), output, string.Empty,
+                kind, Path.Combine(fixtures, "sources", name), output, password,
                 static _ => { }, CancellationToken.None);
             Require(File.Exists(accepted.MarkdownReport));
             Require(File.Exists(accepted.HtmlReport));
@@ -149,6 +152,22 @@ internal static class CompileCheckProgram
         catch (RecoveryUserException error)
         {
             Require(error.ReferenceCode == "unsupported_schema");
+        }
+
+        try
+        {
+            using var accepted = await recovery.RecoverAsync(
+                "ios_encrypted_backup",
+                Path.Combine(fixtures, "sources", "ios-backup"),
+                PrivateRecoveryStore.FreshOutput(fixtures),
+                "not " + backupPassword,
+                static _ => { },
+                CancellationToken.None);
+            throw new InvalidOperationException("A wrong synthetic password was accepted.");
+        }
+        catch (RecoveryUserException error)
+        {
+            Require(error.ReferenceCode == "backup_password_rejected");
         }
 
         using var cancelled = new CancellationTokenSource();
@@ -177,7 +196,8 @@ internal static class CompileCheckProgram
         Require(!File.Exists(Path.Combine(
             cancelledOutput, "TVTime-Extraction", "analysis", "recovery_state.json")));
         Console.WriteLine(
-            "Windows app recovery: unsupported source refused; cancelled run left no completed report");
+            "Windows app recovery: unsupported source and wrong password refused; "
+            + "cancelled run left no completed report");
         return 0;
     }
 

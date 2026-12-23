@@ -4260,6 +4260,26 @@ def _rename_directory_no_replace(
     )
 
 
+def _windows_require_held_private_file(path: Path, held_descriptor: int) -> os.stat_result:
+    """Validate a private file through its open descriptor and bind it to the visible name.
+
+    The descriptor denies other openers, including this process, so the name is checked from its
+    directory entry instead of by opening the file a second time.
+    """
+
+    metadata = require_private_descriptor(held_descriptor, expected_type=stat.S_IFREG)
+    try:
+        import msvcrt
+
+        held = _windows_native.handle_information(int(msvcrt.get_osfhandle(held_descriptor)))
+        visible = recovery_path_metadata(path)
+    except (ImportError, OSError, TypeError, ValueError) as exc:
+        raise UnsafePathError("The held private file was no longer visible safely.") from exc
+    if not stat.S_ISREG(visible.st_mode) or (visible.st_dev, visible.st_ino) != held.identity:
+        raise UnsafePathError("The held private file no longer matched its visible name.")
+    return metadata
+
+
 def _promote_path_no_replace_atomic(
     source: Path,
     destination: Path,
@@ -4286,7 +4306,15 @@ def _promote_path_no_replace_atomic(
         raise UnsafePathError("Atomic no-overwrite promotion requires distinct safe paths.")
 
     if _running_on_windows():
-        source_metadata = require_private_path(source, expected_type=expected_type)
+        if held_descriptor is not None and expected_type != stat.S_IFREG:
+            raise UnsafePathError(
+                "A held Windows descriptor can promote only a regular staging file."
+            )
+        source_metadata = (
+            require_private_path(source, expected_type=expected_type)
+            if held_descriptor is None
+            else _windows_require_held_private_file(source, held_descriptor)
+        )
         if expected_identity is not None and _identity(source_metadata) != expected_identity:
             raise UnsafePathError("The staged path identity changed before atomic promotion.")
         try:
@@ -4303,10 +4331,6 @@ def _promote_path_no_replace_atomic(
                 "preserve the incomplete output and retry into a fresh destination."
             )
         if held_descriptor is not None:
-            if expected_type != stat.S_IFREG:
-                raise UnsafePathError(
-                    "A held Windows descriptor can promote only a regular staging file."
-                )
             _windows_promote_held_file_no_replace(
                 source,
                 destination,
@@ -4326,7 +4350,11 @@ def _promote_path_no_replace_atomic(
                         "destination."
                     ) from exc
                 raise
-        promoted = require_private_path(destination, expected_type=expected_type)
+        promoted = (
+            require_private_path(destination, expected_type=expected_type)
+            if held_descriptor is None
+            else _windows_require_held_private_file(destination, held_descriptor)
+        )
         if _identity(promoted) != _identity(source_metadata):
             raise UnsafePathError("The promoted path identity changed unexpectedly.")
         return

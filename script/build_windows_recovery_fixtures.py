@@ -13,7 +13,9 @@ if str(ROOT) not in sys.path:
 from tests.cross_platform_fixtures import (  # noqa: E402
     create_synthetic_android_backup,
     create_synthetic_android_snapshot,
+    create_synthetic_encrypted_ios_backup,
     create_synthetic_official_export,
+    synthetic_ios_app_files,
 )
 from tvtime_extractor.acquisition import ANDROID_BACKUP_MAGIC  # noqa: E402
 from tvtime_extractor.safety import secure_directory, secure_file  # noqa: E402
@@ -29,6 +31,7 @@ def build_fixtures(root: Path) -> Path:
     create_synthetic_official_export(sources / "export.zip")
     create_synthetic_android_backup(sources / "android.ab")
     create_synthetic_android_snapshot(sources / "snapshot")
+    create_synthetic_encrypted_ios_backup(sources / "ios-backup", synthetic_ios_app_files())
     encrypted = sources / "android-encrypted.ab"
     encrypted.write_bytes(ANDROID_BACKUP_MAGIC + b"5\n1\nAES-256\nsynthetic")
     secure_file(encrypted)

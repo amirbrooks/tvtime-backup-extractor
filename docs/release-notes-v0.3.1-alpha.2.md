@@ -7,6 +7,8 @@ could not run a recovery. It remains experimental. v0.2.0 is still the stable re
 
 - The Windows app now loads the interface parts it needs to open.
 - Android archive, preserved-snapshot, and official-export recovery can finish on Windows.
+- Encrypted iPhone and iPad recovery can finish on Windows 11. So far this is tested only with an
+  invented encrypted backup.
 - The Windows app can start a recovery. Earlier alphas stopped before any file was read.
 - The Windows app checks drive encryption without administrator rights, and tells you as it opens if
   encryption is off. You can turn it on, or confirm that you accept the risk and continue.

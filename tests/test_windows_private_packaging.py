@@ -8,6 +8,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from tvtime_extractor.acquisition import RecoverySourceKind
 from tvtime_extractor.analyze import MAXIMUM_ANALYSIS_SUMMARY_BYTES
 from tvtime_extractor.errors import ErrorCode
 from tvtime_extractor.integrity import MAXIMUM_INVENTORY_BYTES
@@ -468,6 +469,8 @@ class WindowsPrivatePackagingContractTests(unittest.TestCase):
         self.assertIn("windows_native.enable_long_paths()", helper)
         harness = self.read("windows/TVTimeRecovery.Windows.CompileCheck/Program.cs")
         self.assertIn("new RecoveryCoordinator(helper)", harness)
+        for kind in RecoverySourceKind:
+            self.assertIn(f'("{kind.value}", ', harness)
 
     def test_native_ui_does_not_persist_source_access_or_swallow_fatal_errors(self) -> None:
         main_window = self.read("windows/TVTimeRecovery.Windows/MainWindow.xaml.cs")

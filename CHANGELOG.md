@@ -12,6 +12,8 @@ official-export recovery remain experimental.
   `v0.3.1-alpha.1` download was built before this fix.
 - Fixed Android archive, preserved-snapshot, and official-export recovery failing to finish on
   Windows.
+- Fixed encrypted iPhone and iPad recovery stopping on Windows. The app mistook its own private copy
+  of each file for a changed one, then could not finish a file it was still holding open.
 - Fixed the Windows app stopping before its recovery helper received a request. The app asked .NET
   for overlapped I/O on pipes that do not support it.
 - Fixed the Windows drive-encryption check, which used a tool that needs administrator rights and so
@@ -25,7 +27,8 @@ official-export recovery remain experimental.
   file and to repeat the same path walk several times. The same checks now look up one name and walk
   each path once.
 - Gave every recovery failure on Windows its own plain message and a fixed reference code.
-- Added a hosted Windows check that recovers invented sources through the app's own code.
+- Added a hosted Windows check that recovers invented sources, including a truly encrypted iPhone
+  backup, through the app's own code.
 - Made the hosted Windows check wait for a real, responsive app window.
 
 See the [v0.3.1-alpha.2 release record](docs/release-v0.3.1-alpha.2.md) for the release gates and

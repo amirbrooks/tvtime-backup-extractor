@@ -42,6 +42,7 @@ from .safety import (
     _windows_close_handle,
     _windows_create_and_hold_bound_descendant_directory,
     _windows_directory_identity,
+    _windows_locked_regular_file_descriptor,
     _windows_locked_relative_regular_file_descriptor,
     _windows_open_locked_directory,
     _windows_pinned_absolute_directory_handle,
@@ -150,25 +151,36 @@ def _windows_filetime_ns(value: int) -> int:
 def _windows_source_payload(
     path: Path,
     *,
-    source_root_handle: int,
+    source_root_handle: int | None,
     snapshot_destination: Path | None = None,
     maximum_bytes: int | None = None,
     retain_payload: bool = False,
 ) -> tuple[BackupFileSnapshot, bytes | None]:
-    """Read one relative source file through a held, no-reparse Windows handle chain."""
+    """Read one source file through a held, no-reparse Windows handle chain.
 
-    if path.is_absolute() or not path.parts or any(part in {"", ".", ".."} for part in path.parts):
+    The path is relative to ``source_root_handle``, or absolute when there is no root handle. Path
+    and descriptor ``stat`` results are never compared here, because Python on Windows can report
+    the creation time as ``st_ctime`` for one and the last change time for the other.
+    """
+
+    if source_root_handle is None:
+        locked_source = _windows_locked_regular_file_descriptor(path)
+    elif (
+        path.is_absolute() or not path.parts or any(part in {"", ".", ".."} for part in path.parts)
+    ):
         raise UnsafePathError("A handle-rooted Windows source path was invalid.")
+    else:
+        locked_source = _windows_locked_relative_regular_file_descriptor(
+            source_root_handle,
+            path.parts,
+        )
 
     destination_descriptor = -1
     digest = hashlib.sha256()
     payload = bytearray() if retain_payload else None
     byte_count = 0
     try:
-        with _windows_locked_relative_regular_file_descriptor(
-            source_root_handle,
-            path.parts,
-        ) as (source_descriptor, before):
+        with locked_source as (source_descriptor, before):
             if maximum_bytes is not None and (
                 before.byte_size <= 0 or before.byte_size > maximum_bytes
             ):
@@ -240,7 +252,7 @@ def _source_payload_state(
 ) -> BackupFileSnapshot:
     """Hash/copy one source payload through a stable, descriptor-rooted no-follow chain."""
 
-    if os.name == "nt" and source_root_descriptor is not None:
+    if os.name == "nt":
         snapshot, _payload = _windows_source_payload(
             path,
             source_root_handle=source_root_descriptor,
@@ -408,7 +420,7 @@ def _finished_status_state(
 ) -> BackupFileSnapshot:
     """Read and hash the exact Status.plist bytes that assert a finished snapshot."""
 
-    if os.name == "nt" and source_root_descriptor is not None:
+    if os.name == "nt":
         try:
             snapshot, payload = _windows_source_payload(
                 path,
