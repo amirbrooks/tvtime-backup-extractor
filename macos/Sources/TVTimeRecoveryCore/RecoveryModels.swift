@@ -539,6 +539,8 @@ public struct RecoveryArtifacts: Codable, Equatable, Sendable {
   public static let expectedAnalysisDirectory = "TVTime-Extraction/analysis"
   public static let expectedRecoveryState =
     "TVTime-Extraction/analysis/recovery_state.json"
+  public static let expectedTrackerImport =
+    "TVTime-Extraction/analysis/Suite-TV-Liberator-confirmed.zip"
 
   public let extractionDirectory: String
   public let report: String

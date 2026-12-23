@@ -8,42 +8,48 @@ struct RecoveryRootView: View {
   let workspaceActions: WorkspaceActions
   let recoveryStore: AppManagedRecoveryStore
   let diagnostics: UnifiedRecoveryDiagnostics
-  @State private var selectedSource = RecoverySourceChoice.iosBackup
+  @State private var page = StartPage.start
+  @State private var foundBackups: [BackupCandidate] = []
+  @State private var presentedError: PresentedError?
+  @State private var showsTroubleshooting = false
 
   var body: some View {
     Group {
       switch session.phase {
-      case .chooseBackup:
-        backupStep
-      case .chooseDestination:
-        backupStep
+      case .chooseBackup, .chooseDestination:
+        startStep
       case .preflighting(let progress):
         RecoveryProgressView(
-          title: "Checking the backup",
+          title: "Checking your backup",
           progress: progress,
+          showsSteps: false,
           cancelTitle: "Cancel Check",
           onCancel: session.cancel
         )
       case .confirm(let summary):
-        ConfirmationStepView(
+        FoundBackupView(
           summary: summary,
-          destinationIdentity: "Private storage managed by this app",
-          outputFolderName: session.outputDirectory?.lastPathComponent
-            ?? "Fresh recovery folder",
+          selected: foundBackups.first { $0.url == session.backupDirectory },
+          others: foundBackups.filter { $0.url != session.backupDirectory },
           onStart: session.startRecovery,
-          onBack: session.returnToBackupSelection
+          onChoose: use,
+          onChooseFolder: findBackup,
+          onBack: startOver
         )
+        .id(session.backupDirectory)
       case .running(let progress):
         RecoveryProgressView(
-          title: "Recovering TV Time data",
+          title: "Getting your shows back",
           progress: progress,
+          showsSteps: true,
           cancelTitle: "Cancel Recovery",
           onCancel: session.cancel
         )
       case .validating(let progress):
         RecoveryProgressView(
-          title: "Verifying the recovered package",
+          title: "Getting your shows back",
           progress: progress,
+          showsSteps: true,
           cancelTitle: "Cancel Verification",
           onCancel: session.cancel
         )
@@ -52,31 +58,37 @@ struct RecoveryRootView: View {
       case .completed(let summary):
         RecoveryResultView(
           summary: summary,
+          isBackup: true,
           hasVisualReport: session.visualReportURL != nil,
           hasPDFReport: session.pdfReportURL != nil,
           onOpenVisualReport: openVisualReport,
           onOpenPDFReport: openPDFReport,
           onOpenMarkdown: openMarkdown,
+          onShowTrackerFile: showTrackerFile,
           onReveal: revealOutput,
-          onStartAgain: session.returnToBackupSelection
+          onStartAgain: startOver
         )
       case .acquisitionCompleted(let summary):
         RecoveryResultView(
           summary: summary,
+          isBackup: false,
           hasVisualReport: session.visualReportURL != nil,
           hasPDFReport: session.pdfReportURL != nil,
           onOpenVisualReport: openVisualReport,
           onOpenPDFReport: openPDFReport,
           onOpenMarkdown: openMarkdown,
+          onShowTrackerFile: showTrackerFile,
           onReveal: revealOutput,
-          onStartAgain: session.returnToBackupSelection
+          onStartAgain: startOver
         )
       case .failed(let failure):
         RecoveryErrorView(
           failure: failure,
+          otherBackups: otherBackups(after: failure),
           troubleshootingReport: diagnostics.troubleshootingReport,
+          onChooseBackup: use,
           onPrimaryAction: session.recoverFromFailure,
-          onStartOver: session.returnToBackupSelection,
+          onStartOver: startOver,
           canRevealOutput: hasExistingOutput,
           onRevealOutput: revealOutput,
           onCopyTroubleshootingReport: workspaceActions.copyTroubleshootingReport
@@ -84,6 +96,9 @@ struct RecoveryRootView: View {
       }
     }
     .padding(32)
+    .alert(item: $presentedError) { error in
+      Alert(title: Text("That didn't work"), message: Text(error.message))
+    }
     .alert(
       cancellationPromptTitle,
       isPresented: cancellationPromptPresented
@@ -104,74 +119,159 @@ struct RecoveryRootView: View {
     }
   }
 
-  private var backupStep: some View {
-    VStack(spacing: 18) {
-      Picker("Recovery source", selection: $selectedSource) {
-        ForEach(RecoverySourceChoice.allCases) { choice in
-          Text(choice.label).tag(choice)
-        }
+  private var startStep: some View {
+    VStack(spacing: 16) {
+      startPage
+      if showsTroubleshooting, !diagnostics.troubleshootingReport.lines.isEmpty {
+        RecoveryTroubleshootingView(
+          report: diagnostics.troubleshootingReport,
+          onCopy: workspaceActions.copyTroubleshootingReport
+        )
       }
-      .pickerStyle(.segmented)
-      .frame(maxWidth: 720)
+    }
+  }
 
-      if selectedSource == .iosBackup {
-        BackupStepView {
-          diagnostics.beginAttempt()
-          return try await folderPicker.chooseBackup()
-        } onSelected: { url in
-          diagnostics.record(.milestone(.backupPicker, .backupAccepted))
-          do {
-            let destination = try recoveryStore.prepareDestination()
-            diagnostics.record(.milestone(.preflight, .privateStoragePrepared))
-            session.selectBackup(url, appManagedDestinationParent: destination)
-          } catch {
-            diagnostics.record(.failure(.preflight, .privateStorageUnavailable))
-            throw error
-          }
-        } onShowRecoveries: {
-          diagnostics.beginAttempt()
-          diagnostics.record(.milestone(.outputAccess, .requested))
-          do {
-            guard let destination = try recoveryStore.existingDestination() else {
-              throw RootActionError.missingArtifact
-            }
-            try workspaceActions.revealOutput(destination)
-          } catch {
-            diagnostics.record(.failure(.outputAccess, .outputUnavailable))
-            throw error
-          }
-        } troubleshootingReport: {
-          diagnostics.troubleshootingReport
-        } onCopyTroubleshootingReport: {
-          try workspaceActions.copyTroubleshootingReport($0)
+  @ViewBuilder
+  private var startPage: some View {
+    switch page {
+    case .start:
+      StartView(
+        onFind: findBackup,
+        onHelp: { page = .help($0, openedFolderHadNoBackup: false) },
+        onOtherSource: {
+          showsTroubleshooting = false
+          page = .otherSource($0)
+        },
+        onShowRecoveries: showRecoveries
+      )
+    case .help(let topic, let openedFolderHadNoBackup):
+      HelpView(
+        topic: topic,
+        openedFolderHadNoBackup: openedFolderHadNoBackup,
+        onLookAgain: findBackup,
+        onOpenTopic: { page = .help($0, openedFolderHadNoBackup: false) },
+        onClose: { page = .start }
+      )
+    case .otherSource(let kind):
+      otherSourceStep(kind)
+    }
+  }
+
+  private func otherSourceStep(_ acquisitionKind: AcquisitionSourceKind) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Button("Back") { page = .start }
+        .keyboardShortcut(.cancelAction)
+      AcquisitionStepView(sourceKind: acquisitionKind) {
+        diagnostics.beginAttempt()
+        return try await folderPicker.chooseAcquisitionSource(kind: acquisitionKind)
+      } onStart: { source, password, acknowledged in
+        diagnostics.beginSourceAttempt()
+        do {
+          let destination = try recoveryStore.prepareDestination()
+          diagnostics.record(.milestone(.recovery, .privateStoragePrepared))
+          session.startAcquisition(
+            sourceKind: acquisitionKind,
+            sourceURL: source,
+            appManagedDestinationParent: destination,
+            sourcePassword: password,
+            acknowledgeSensitiveOutput: acknowledged
+          )
+        } catch {
+          diagnostics.record(.failure(.recovery, .privateStorageUnavailable))
+          throw error
         }
-      } else if let acquisitionKind = selectedSource.acquisitionKind {
-        AcquisitionStepView(sourceKind: acquisitionKind) {
-          diagnostics.beginAttempt()
-          return try await folderPicker.chooseAcquisitionSource(kind: acquisitionKind)
-        } onStart: { source, password, acknowledged in
-          diagnostics.beginSourceAttempt()
-          do {
-            let destination = try recoveryStore.prepareDestination()
-            diagnostics.record(.milestone(.recovery, .privateStoragePrepared))
-            session.startAcquisition(
-              sourceKind: acquisitionKind,
-              sourceURL: source,
-              appManagedDestinationParent: destination,
-              sourcePassword: password,
-              acknowledgeSensitiveOutput: acknowledged
-            )
-          } catch {
-            diagnostics.record(.failure(.recovery, .privateStorageUnavailable))
-            throw error
-          }
-        } troubleshootingReport: {
-          diagnostics.troubleshootingReport
-        } onCopyTroubleshootingReport: {
-          try workspaceActions.copyTroubleshootingReport($0)
-        }
-        .id(acquisitionKind.rawValue)
+      } troubleshootingReport: {
+        diagnostics.troubleshootingReport
+      } onCopyTroubleshootingReport: {
+        try workspaceActions.copyTroubleshootingReport($0)
       }
+      .id(acquisitionKind.rawValue)
+    }
+  }
+
+  private func findBackup() {
+    diagnostics.beginAttempt()
+    showsTroubleshooting = false
+    Task {
+      do {
+        guard let backups = try await folderPicker.chooseBackup(), let best = backups.first else {
+          return
+        }
+        // The panel doesn't block the window, so a recovery may have started behind it.
+        guard canChangeBackup else {
+          return
+        }
+        foundBackups = backups
+        use(best)
+      } catch FolderPickerError.invalidBackup where !isShowingBackup {
+        // The folder opened, but nothing in it is a backup. Say where to look, and how to get one.
+        startOver()
+        showsTroubleshooting = true
+        page = .help(.noBackup, openedFolderHadNoBackup: true)
+      } catch {
+        // Keep a backup that was already found.
+        showsTroubleshooting = true
+        presentedError = PresentedError(message: safeMessage(for: error))
+      }
+    }
+  }
+
+  private var isShowingBackup: Bool {
+    if case .confirm = session.phase {
+      return true
+    }
+    return false
+  }
+
+  private var canChangeBackup: Bool {
+    switch session.phase {
+    case .chooseBackup, .chooseDestination, .confirm, .failed: true
+    default: false
+    }
+  }
+
+  /// The rest of the backups that were found, when choosing one of them could get past a failure.
+  private func otherBackups(after failure: RecoveryFailure) -> [BackupCandidate] {
+    guard failure.recoveryPlan.route == .chooseBackup, let current = session.backupDirectory else {
+      return []
+    }
+    return foundBackups.filter { $0.url != current }
+  }
+
+  private func use(_ backup: BackupCandidate) {
+    page = .start
+    showsTroubleshooting = false
+    diagnostics.record(.milestone(.backupPicker, .backupAccepted))
+    do {
+      let destination = try recoveryStore.prepareDestination()
+      diagnostics.record(.milestone(.preflight, .privateStoragePrepared))
+      session.selectBackup(backup.url, appManagedDestinationParent: destination)
+    } catch {
+      diagnostics.record(.failure(.preflight, .privateStorageUnavailable))
+      showsTroubleshooting = true
+      presentedError = PresentedError(message: safeMessage(for: error))
+    }
+  }
+
+  private func startOver() {
+    page = .start
+    showsTroubleshooting = false
+    foundBackups = []
+    session.returnToBackupSelection()
+  }
+
+  private func showRecoveries() {
+    diagnostics.beginAttempt()
+    diagnostics.record(.milestone(.outputAccess, .requested))
+    do {
+      guard let destination = try recoveryStore.existingDestination() else {
+        throw RootActionError.missingArtifact
+      }
+      try workspaceActions.revealOutput(destination)
+    } catch {
+      diagnostics.record(.failure(.outputAccess, .outputUnavailable))
+      showsTroubleshooting = true
+      presentedError = PresentedError(message: safeMessage(for: error))
     }
   }
 
@@ -224,6 +324,13 @@ struct RecoveryRootView: View {
     try workspaceActions.openReport(report, within: output)
   }
 
+  private func showTrackerFile() throws {
+    guard let file = session.trackerImportURL, let output = session.outputDirectory else {
+      throw RootActionError.missingArtifact
+    }
+    try workspaceActions.revealFile(file, within: output)
+  }
+
   private func openPDFReport() throws {
     guard let report = session.pdfReportURL, let output = session.outputDirectory else {
       throw RootActionError.missingArtifact
@@ -255,31 +362,10 @@ struct RecoveryRootView: View {
   }
 }
 
-private enum RecoverySourceChoice: String, CaseIterable, Identifiable {
-  case iosBackup
-  case androidBackup
-  case androidSnapshot
-  case officialExport
-
-  var id: String { rawValue }
-
-  var label: String {
-    switch self {
-    case .iosBackup: "iOS Backup"
-    case .androidBackup: "Android Backup"
-    case .androidSnapshot: "Android Snapshot"
-    case .officialExport: "Official Export"
-    }
-  }
-
-  var acquisitionKind: AcquisitionSourceKind? {
-    switch self {
-    case .iosBackup: nil
-    case .androidBackup: .androidLegacyBackup
-    case .androidSnapshot: .androidPreservedSnapshot
-    case .officialExport: .tvTimeOfficialExport
-    }
-  }
+private enum StartPage: Equatable {
+  case start
+  case help(HelpTopic, openedFolderHadNoBackup: Bool)
+  case otherSource(AcquisitionSourceKind)
 }
 
 private enum RootActionError: LocalizedError {

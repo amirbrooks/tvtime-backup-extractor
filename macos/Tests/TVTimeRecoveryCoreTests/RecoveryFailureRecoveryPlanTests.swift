@@ -33,10 +33,10 @@ struct RecoveryFailureRecoveryPlanTests {
       PlanExpectation(
         code: "app_data_missing",
         route: .chooseBackup,
-        title: "TV Time data was not found",
+        title: "TV Time isn't in this backup",
         action: "Choose Another Backup",
         guidance:
-          "Choose a backup from a device and date when TV Time was installed and its data was present."
+          "Choose a backup made while TV Time was still on the phone. An older one may have it."
       ),
       PlanExpectation(
         code: "source_changed",
@@ -49,10 +49,10 @@ struct RecoveryFailureRecoveryPlanTests {
       PlanExpectation(
         code: "unsupported_schema",
         route: .chooseBackup,
-        title: "This TV Time data is not supported",
+        title: "We can't read this version of TV Time yet",
         action: "Choose Another Backup",
         guidance:
-          "Choose another completed backup. This app will not guess at an unsupported data layout."
+          "Your backup is fine, so keep it. A later version of this app may be able to read it."
       ),
       PlanExpectation(
         code: "insufficient_space",
@@ -89,10 +89,10 @@ struct RecoveryFailureRecoveryPlanTests {
       PlanExpectation(
         code: "backup_password_rejected",
         route: .retryPasswordWithFreshOutput,
-        title: "Backup password was not accepted",
-        action: "Recheck and Enter Password",
+        title: "That password didn't open the backup",
+        action: "Try Another Password",
         guidance:
-          "A fresh output folder will be prepared and the backup checked again before you enter the encryption password."
+          "You can try as often as you like. The backup is checked again first, and nothing in it changes."
       ),
       PlanExpectation(
         code: "preflight_cancelled",

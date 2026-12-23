@@ -2,6 +2,19 @@
 
 All notable changes are documented here. The project follows semantic versioning.
 
+## Next - Unreleased
+
+- Redrew the Mac app around getting your shows back: one button to start, one screen for the backup
+  and its password, plain progress steps, and a result that opens with your counts.
+- The Mac app now looks through every backup in the folder you open, starts with the newest one that
+  lists TV Time, and lets you pick another, even when the first can't be used. It used to stop when
+  it found more than one.
+- Added help for no backup, a deleted app, and a forgotten backup password.
+- Added a button that shows the file made for another tracker.
+- Every count, report, and check is still there, folded below the result or under **Checks**.
+- Added a link to follow the open problem when a backup's TV Time version can't be read yet. It opens
+  in your browser, and the app itself still makes no connection.
+
 ## 0.3.1-alpha.2 - Unreleased
 
 This candidate replaces the v0.3.1-alpha.1 Windows download, which could close as it opened and could

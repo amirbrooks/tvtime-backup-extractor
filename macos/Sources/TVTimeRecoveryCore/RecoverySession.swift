@@ -20,7 +20,9 @@ public struct RecoveryFailureRecoveryPlan: Equatable, Sendable {
 
 extension RecoveryFailure {
   public var userVisibleMessage: String? {
-    guard hasKnownRecoveryPresentation else {
+    // The helper's sentence for this code suggests a newer backup. After the app closed, an older
+    // one is more likely to help, and the guidance already says so.
+    guard hasKnownRecoveryPresentation, code != "app_data_missing" else {
       return nil
     }
     let candidate = message.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -83,10 +85,10 @@ extension RecoveryFailure {
     case "app_data_missing":
       RecoveryFailureRecoveryPlan(
         route: .chooseBackup,
-        title: "TV Time data was not found",
+        title: "TV Time isn't in this backup",
         primaryActionTitle: "Choose Another Backup",
         guidance:
-          "Choose a backup from a device and date when TV Time was installed and its data was present.",
+          "Choose a backup made while TV Time was still on the phone. An older one may have it.",
         isCancellation: false
       )
     case "source_changed":
@@ -106,10 +108,10 @@ extension RecoveryFailure {
       "unsupported_schema_unknown_url_cache", "unsupported_schema_report":
       RecoveryFailureRecoveryPlan(
         route: .chooseBackup,
-        title: "This TV Time data is not supported",
+        title: "We can't read this version of TV Time yet",
         primaryActionTitle: "Choose Another Backup",
         guidance:
-          "Choose another completed backup. This app will not guess at an unsupported data layout.",
+          "Your backup is fine, so keep it. A later version of this app may be able to read it.",
         isCancellation: false
       )
     case "insufficient_space":
@@ -151,10 +153,10 @@ extension RecoveryFailure {
     case "backup_password_rejected":
       RecoveryFailureRecoveryPlan(
         route: .retryPasswordWithFreshOutput,
-        title: "Backup password was not accepted",
-        primaryActionTitle: "Recheck and Enter Password",
+        title: "That password didn't open the backup",
+        primaryActionTitle: "Try Another Password",
         guidance:
-          "A fresh output folder will be prepared and the backup checked again before you enter the encryption password.",
+          "You can try as often as you like. The backup is checked again first, and nothing in it changes.",
         isCancellation: false
       )
     case "preflight_cancelled":
@@ -643,6 +645,15 @@ public final class RecoverySession {
     default: relativePath = nil
     }
     return relativePath.flatMap(artifactURL)
+  }
+
+  /// The file another tracker can import. The completed package always binds it.
+  public var trackerImportURL: URL? {
+    switch phase {
+    case .completed, .acquisitionCompleted:
+      artifactURL(relativePath: RecoveryArtifacts.expectedTrackerImport)
+    default: nil
+    }
   }
 
   public var analysisDirectoryURL: URL? {
