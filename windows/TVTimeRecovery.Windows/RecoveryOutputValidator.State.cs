@@ -154,7 +154,8 @@ internal static partial class RecoveryOutputValidator
             WatchDates: counts[5],
             WatchDatesWithTitles: watchEventsWithTitles,
             FilesCopied: filesCopied,
-            SizeDifferences: sizeDifferences);
+            SizeDifferences: sizeDifferences,
+            ParserStatus: parserStatus);
     }
 
     private static void ValidateReportAggregate(JsonElement value, string pdfStatus)

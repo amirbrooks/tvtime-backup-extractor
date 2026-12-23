@@ -22,8 +22,8 @@ BitLocker or Windows device encryption is recommended for the app container volu
 recovered reports are readable files. The app reads the state that File Explorer shows, so it needs
 no administrator rights. While encryption is off, paused, still running, or unknown, the app shows a
 warning and blocks recovery until you confirm that someone with access to the drive could
-read the report. That confirmation is never saved, and it starts unticked for each new backup or
-file.
+read your recovered files, including your viewing history and TV Time account data. That
+confirmation is never saved, and it starts unticked for each new backup or file.
 Output stays under the packaged app's local container. Completion is accepted only after the app
 reopens the marker and every bound artifact, rejects reparse traversal, and checks exact byte sizes
 and SHA-256 values. The reviewed implementation contains no network or telemetry code, and the

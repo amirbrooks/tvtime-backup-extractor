@@ -205,6 +205,11 @@ class EncryptedBackupEndToEndTests(unittest.TestCase):
         self.assertEqual(other.read_bytes(), b"other file")
         self.assertFalse(staging.exists())
 
+    def test_unusual_file_timestamps_never_fail_extraction_metadata(self) -> None:
+        for unusual in (0, True, False, float("nan"), float("inf"), float("-inf"), 1e15, -1e15):
+            self.assertEqual(extract._iso_mtime(unusual), "")
+        self.assertEqual(extract._iso_mtime(86400), "1970-01-02T00:00:00+00:00")
+
 
 if __name__ == "__main__":
     unittest.main()

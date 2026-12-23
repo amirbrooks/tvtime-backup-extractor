@@ -42,7 +42,7 @@ remain experimental.
   friend's profile.
 - Fixed a friend's saved page being used as your own history when it was the only one in the backup.
   Personal pages are now used only when they match the main database. Otherwise they are left out, or,
-  when nothing else holds a history, the report asks you to check that it is yours.
+  when nothing else holds a history, both the apps and the reports warn you to check that it is yours.
 - Added hosted Windows checks that recover synthetic sources (including a truly encrypted iPhone
   backup) through the app's own code, wait for a responsive window, and capture screenshots of every
   screen.

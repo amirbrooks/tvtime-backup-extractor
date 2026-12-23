@@ -8,6 +8,7 @@
     <TextBlock x:Name="EmptyNote" TextWrapping="Wrap" Visibility="Collapsed"
       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
     <VariableSizedWrapGrid x:Name="Counts" Orientation="Horizontal" ItemWidth="180" />
+    <InfoBar x:Name="AccountNotice" IsOpen="False" IsClosable="False" Severity="Warning" />
     <StackPanel x:Name="MainActions" Spacing="10">
       <Button x:Name="OpenHtmlButton" Content="See my shows" MinWidth="220" Padding="24,12"
         FontSize="16" Style="{StaticResource AccentButtonStyle}" Click="OpenHtml_Click" />

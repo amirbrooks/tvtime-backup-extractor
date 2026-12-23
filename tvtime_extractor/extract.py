@@ -4,6 +4,7 @@ import getpass
 import hashlib
 import io
 import json
+import math
 import os
 import plistlib
 import secrets
@@ -846,9 +847,14 @@ def _load_decryption_dependency() -> tuple[type[Any], type[Any]]:
 
 
 def _iso_mtime(value: object) -> str:
-    if not isinstance(value, (int, float)) or not value:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not value:
         return ""
-    return datetime.fromtimestamp(value, timezone.utc).isoformat()
+    if not math.isfinite(value):
+        return ""
+    try:
+        return datetime.fromtimestamp(value, timezone.utc).isoformat()
+    except (OSError, ValueError, OverflowError):
+        return ""
 
 
 def _metadata_identity(metadata: os.stat_result) -> tuple[int, int]:
@@ -1141,9 +1147,11 @@ def _harden_private_staging_descriptor(
 
 
 def _restore_descriptor_timestamp(descriptor: int, value: object) -> None:
-    if isinstance(value, (int, float)) and value:
-        if os.utime not in os.supports_fd:
-            return
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not value:
+        return
+    if not math.isfinite(value) or os.utime not in os.supports_fd:
+        return
+    with suppress(OSError, ValueError, OverflowError):
         os.utime(descriptor, (value, value))
 
 

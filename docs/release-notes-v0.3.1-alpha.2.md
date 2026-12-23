@@ -21,8 +21,8 @@ run a recovery. This prerelease remains experimental; v0.2.0 is still the stable
 - The "TV Time data is not supported" failure now names its cause with a specific reference code, on
   Mac and Windows. The troubleshooting guide explains each one.
 - Recovery no longer stops when the backup also holds a page from someone else's TV Time account, and
-  no longer uses that page as your own history. The report says when personal pages were left out, or
-  when you should check that the history is yours.
+  no longer uses that page as your own history. Both apps and the reports warn when personal pages
+  were left out, or when you should check that the history is yours before importing it.
 - Mac and Python builds carry the new version number, with no new recovery routes.
 
 If you installed v0.3.1-alpha.1 on Windows, copy any reports you want to keep and run
@@ -50,8 +50,9 @@ private key. Windows asks for explicit permission to trust the project-specific 
 
 Windows 10 version 1809 or later can test compatible local Android sources and official exports.
 Encrypted iPhone and iPad backup recovery requires Windows 11 x64. BitLocker or Windows device
-encryption is recommended. Without it, someone with access to the drive could read your report, so
-the app asks you to confirm before it continues.
+encryption is recommended. Without it, someone with access to the drive could read your recovered
+files (including your viewing history and TV Time account data), so the app asks you to confirm
+before it continues.
 
 The hosted release gate builds, installs, launch-smokes, removes, and reverifies the exact package.
 That does not prove every physical device, backup schema, filesystem, or UI path. Please report
