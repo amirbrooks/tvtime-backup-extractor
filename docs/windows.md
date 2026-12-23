@@ -19,14 +19,15 @@ first helper returns an in-memory receipt for the source identity and critical m
 password-gated helper must match that receipt before it creates output.
 
 Recovery is refused unless Windows reports active BitLocker or device-encryption protection for the
-app container volume. Output stays under the packaged app's local container. Completion is accepted
-only after the app reopens the marker and every bound artifact, rejects reparse traversal, and
-checks exact byte sizes and SHA-256 values. The reviewed implementation contains no network or
-telemetry code, and the package declares no `internetClient` capability. Because the packaged
-WinUI desktop process uses `runFullTrust` to launch the frozen local helper, absence of a manifest
-internet capability is not an operating-system network sandbox; the no-network contract must remain
-source- and package-audited. No broad-filesystem, device, or privacy-sensitive capability is
-declared.
+app container volume. The app reads the state that File Explorer shows, so it needs no administrator
+rights. It refuses while encryption is off, paused, still running, or unknown. Output stays under
+the packaged app's local container. Completion is accepted only after the app reopens the marker and
+every bound artifact, rejects reparse traversal, and checks exact byte sizes and SHA-256 values. The
+reviewed implementation contains no network or telemetry code, and the package declares no
+`internetClient` capability. Because the packaged WinUI desktop process uses `runFullTrust` to
+launch the frozen local helper, absence of a manifest internet capability is not an operating-system
+network sandbox; the no-network contract must remain source- and package-audited. No
+broad-filesystem, device, or privacy-sensitive capability is declared.
 
 The recovery implementation contains no AI, machine-learning, or WebView integration. The release
 gate also inspects final MSIX membership and rejects payload names associated with those features;
@@ -50,8 +51,8 @@ running the bundled removal script. The installer refuses to replace an existing
 
 ## Install the tester build
 
-> **Known problem:** the `v0.3.1-alpha.1` download was built before a fix for the app closing as it
-> opens. The `v0.3.1-alpha.2` candidate has the fix and is not published yet.
+> **Known problem:** the `v0.3.1-alpha.1` download can close as it opens, and it can't run a recovery.
+> The `v0.3.1-alpha.2` candidate has the fixes and is not published yet.
 >
 > To move to a later alpha, copy any reports you want to keep, run `Uninstall-Windows-Alpha.ps1` from
 > the older bundle, then install the new one.

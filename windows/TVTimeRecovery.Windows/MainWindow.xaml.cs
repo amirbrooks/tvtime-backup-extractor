@@ -23,6 +23,17 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         SourceKind.SelectedIndex = 0;
         AppWindow.Closing += Window_Closing;
+        ShowDriveProblem();
+    }
+
+    // Say this before anyone picks a backup or types a password, not after.
+    private bool ShowDriveProblem()
+    {
+        if (PrivateRecoveryStore.DriveProblem() is not { } problem) return false;
+        StatusBar.Severity = InfoBarSeverity.Warning;
+        StatusBar.Title = "Turn on drive encryption first";
+        StatusBar.Message = $"{problem} Reference: destination_unencrypted";
+        return true;
     }
 
     private async void Window_Closing(AppWindow sender, AppWindowClosingEventArgs args)
@@ -71,6 +82,8 @@ public sealed partial class MainWindow : Window
         _backupPath = selectedItem.Path;
         SelectionStatus.Text = "Private local source selected";
         RecoverButton.IsEnabled = true;
+        if (ShowDriveProblem()) return;
+        StatusBar.Severity = InfoBarSeverity.Informational;
         StatusBar.Title = "Source selected";
         StatusBar.Message = "The app will validate the selected source before accepting any completed report.";
     }
@@ -111,7 +124,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (_activeRecovery is not null) return;
+        if (_activeRecovery is not null || ShowDriveProblem()) return;
         var sourceKind = _sourceKind;
         var password = BackupPassword.Password;
         BackupPassword.Password = string.Empty;
@@ -169,14 +182,14 @@ public sealed partial class MainWindow : Window
         {
             StatusBar.Severity = InfoBarSeverity.Error;
             StatusBar.Title = "Recovery stopped safely";
-            StatusBar.Message = error.SafeMessage;
+            StatusBar.Message = $"{error.SafeMessage} Reference: {error.ReferenceCode}";
             RecoveryDiagnostics.Record(error.Diagnostic);
         }
         catch
         {
             StatusBar.Severity = InfoBarSeverity.Error;
             StatusBar.Title = "Recovery stopped safely";
-            StatusBar.Message = "No completed report was accepted. The source backup was not intentionally modified.";
+            StatusBar.Message = "No completed report was accepted, and your backup was not changed. Reference: unrecognized_failure";
             RecoveryDiagnostics.Record(RecoveryDiagnostic.UnrecognizedFailure);
         }
         finally

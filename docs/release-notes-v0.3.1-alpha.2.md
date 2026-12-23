@@ -1,12 +1,16 @@
 # TV Time Backup Extractor v0.3.1-alpha.2
 
-This prerelease fixes the Windows tester app, which could close as it opened in v0.3.1-alpha.1. It
-remains experimental. v0.2.0 is still the stable recommendation.
+This prerelease fixes the Windows tester app. In v0.3.1-alpha.1 it could close as it opened, and it
+could not run a recovery. It remains experimental. v0.2.0 is still the stable recommendation.
 
 ## What changed
 
 - The Windows app now loads the interface parts it needs to open.
 - Android archive, preserved-snapshot, and official-export recovery can finish on Windows.
+- The Windows app can start a recovery. Earlier alphas stopped before any file was read.
+- The Windows app checks drive encryption without administrator rights, and tells you as it opens if
+  encryption is off.
+- Each Windows failure now has a plain message and a reference code you can quote.
 - Mac and Python builds carry the new version number, with no new recovery features.
 
 If you installed v0.3.1-alpha.1 on Windows, copy any reports you want to keep and run

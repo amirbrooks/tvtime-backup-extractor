@@ -4,13 +4,22 @@ All notable changes are documented here. The project follows semantic versioning
 
 ## 0.3.1-alpha.2 - Unreleased
 
-This candidate replaces the v0.3.1-alpha.1 Windows download, which could close as it opened. It adds
-no new recovery features. Windows, Android, and official-export recovery remain experimental.
+This candidate replaces the v0.3.1-alpha.1 Windows download, which could close as it opened and could
+not run a recovery from the app window. It adds no new recovery routes. Windows, Android, and
+official-export recovery remain experimental.
 
 - Fixed the packaged Windows app closing as it opened by loading the WinUI control resources. The
   `v0.3.1-alpha.1` download was built before this fix.
 - Fixed Android archive, preserved-snapshot, and official-export recovery failing to finish on
   Windows.
+- Fixed the Windows app stopping before its recovery helper received a request. The app asked .NET
+  for overlapped I/O on pipes that do not support it.
+- Fixed the Windows drive-encryption check, which used a tool that needs administrator rights and so
+  refused protected PCs. The app now reads the state that File Explorer shows, and says so before
+  anyone picks a backup.
+- Fixed the Windows result check failing when a recovered file's path passed 260 characters.
+- Gave every recovery failure on Windows its own plain message and a fixed reference code.
+- Added a hosted Windows check that recovers invented sources through the app's own code.
 - Made the hosted Windows check wait for a real, responsive app window.
 
 See the [v0.3.1-alpha.2 release record](docs/release-v0.3.1-alpha.2.md) for the release gates and
